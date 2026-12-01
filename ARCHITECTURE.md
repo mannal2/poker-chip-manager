@@ -117,7 +117,9 @@ HTML마다 자기 진입점을 로드한다. `local/index.html`은 [main.local.t
 | `frontend/src/features/gameplay/model/`      | 화면용 데이터·배치·기록 변환                 | [tableView.ts](frontend/src/features/gameplay/model/tableView.ts): `buildTableView`; [history.ts](frontend/src/features/gameplay/model/history.ts): `historyRows`; [buyIn.ts](frontend/src/features/gameplay/model/buyIn.ts): `seatOptions`(바이인 자리 목록)          |
 | `frontend/src/features/gameplay/styles/`     | 게임 화면과 컨트롤 스타일                    | [header.css](frontend/src/features/gameplay/styles/header.css): 게임 헤더; [table.css](frontend/src/features/gameplay/styles/table.css), [controls.css](frontend/src/features/gameplay/styles/controls.css); [buyIn.css](frontend/src/features/gameplay/styles/buyIn.css): 바이인 대화상자 |
 
-`GameScreen`은 헤더·`Table`·하단 독의 상태별 분기·게임 대화상자와 UNDO 처리를 조립한다.
+`GameScreen`은 헤더·`Table`·하단 독·게임 대화상자의 배치만 보여 주고, 입력 상태 훅을 연결한다.
+각 화면 조각과 상태별 표시 조건은 [GameScreenParts.tsx](frontend/src/features/gameplay/components/GameScreenParts.tsx)가 맡는다.
+UNDO·베팅·정산·블라인드 예약을 잠금·권한 확인 후 명령으로 실행하는 일은 [screenActions.ts](frontend/src/features/gameplay/screenActions.ts)가 맡는다.
 모드는 `GameSession`(상태·잠금 여부·권한·허용 행동·화면 기준 좌석·조작 scope·`run`·`dispatch`·`notify`·`loadEvents`)과 준비 편집 콜백, 관리 메뉴 슬롯을 넘긴다.
 화면 기준 좌석 `viewSeat`은 게임 상태가 아니라 화면 값이다. 로컬은 고른 회전을, 온라인은 보는 사람의 자기 좌석을 넘긴다.
 권한은 [capabilities.ts](frontend/src/features/gameplay/model/capabilities.ts)의 `GameCapabilities`이며 로컬은 `fullCapabilities`를 넘긴다.

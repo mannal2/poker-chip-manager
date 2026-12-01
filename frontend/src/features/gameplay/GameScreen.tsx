@@ -27,27 +27,8 @@ import type { GameScreenHandle, GameSession, SetupControls } from './session';
 
 // 모드와 무관한 게임 화면으로, 헤더/테이블/하단 조작부/대화상자를 구성한다
 /** Mode-independent game screen: header, table, dock and game dialogs. */
-export function GameScreen({
-  session,
-  setup,
-  dialog,
-  onDialog,
-  menu,
-  headerNotice,
-  selection,
-  onUndoApplied,
-  ref,
-}: {
-  session: GameSession;
-  setup: SetupControls;
-  dialog: string;
-  onDialog: OpenDialog;
-  menu: ReactNode;
-  headerNotice?: ReactNode;
-  selection?: ScreenSelection;
-  onUndoApplied?: () => void;
-  ref?: Ref<GameScreenHandle>;
-}) {
+export function GameScreen(props: GameScreenValues & GameScreenEvents) {
+  const { session, setup, dialog, selection, onDialog } = props;
   useCloseStaleBlindsDialog(session.state, dialog, onDialog);
   const handCue = useHandStartCue(session.state.hand?.number, session.boardReveal);
   const betting = useBettingDraft(
@@ -57,13 +38,18 @@ export function GameScreen({
     session.notify,
   );
   const settlement = useGameSettlement(session);
-  useSelectionResetHandle(ref, settlement, betting);
-  const undo = () => undoLastAction(session, settlement, onUndoApplied);
+  useSelectionResetHandle(props.ref, settlement, betting);
+  const undo = () => undoLastAction(session, settlement, props.onUndoApplied);
   const close = () => onDialog('');
 
   return (
     <>
-      <ScreenHeader session={session} notice={headerNotice} handCue={handCue} onDialog={onDialog} />
+      <ScreenHeader
+        session={session}
+        notice={props.headerNotice}
+        handCue={handCue}
+        onDialog={onDialog}
+      />
       <ScreenTable
         session={session}
         setup={setup}
@@ -91,7 +77,7 @@ export function GameScreen({
       {dialog === 'payout' && (
         <PayoutDialog state={session.state} settlement={settlement} onClose={close} />
       )}
-      {dialog === 'menu' && <MenuDialog menu={menu} onClose={close} />}
+      {dialog === 'menu' && <MenuDialog menu={props.menu} onClose={close} />}
       {dialog === 'history' && <HistoryDialog session={session} onClose={close} />}
       {dialog === 'blinds' && <BlindsDialog session={session} onClose={close} />}
     </>
@@ -155,4 +141,23 @@ function settlementScopeOf(session: GameSession) {
 // 블라인드 폼이 유효한 범위(토너먼트, 상태, 핸드, 단계)
 function blindScopeOf(state: GameState) {
   return state.tournamentId + '/' + state.status + '/' + state.hand?.id + '/' + state.hand?.phase;
+}
+
+// ─── props 타입 ───
+
+// 모드가 게임 화면에 넘기는 값
+interface GameScreenValues {
+  session: GameSession;
+  setup: SetupControls;
+  dialog: string;
+  menu: ReactNode;
+  headerNotice?: ReactNode;
+  selection?: ScreenSelection;
+  ref?: Ref<GameScreenHandle>;
+}
+
+// 게임 화면이 모드에 알리는 이벤트
+interface GameScreenEvents {
+  onDialog: OpenDialog;
+  onUndoApplied?: () => void;
 }

@@ -4,18 +4,18 @@ import { Tabs } from '../../../shared/ui/Tabs';
 import type { EntryField, OnlineController, OnlineView } from '../session/onlineController';
 
 // 방 만들기와 방 참가를 탭으로 나눠 입력을 받고 기존 자리 복구를 제공한다
-export function OnlineEntry(props: OnlineEntryValues & OnlineEntryEvents) {
-  const { view, controller } = props;
-  const form = useEntryForm(controller);
-  const waiting = waitingKindOf(view);
-  if (waiting) return <ApprovalWaiting kind={waiting} />;
+export function OnlineEntry(props: OnlineEntryValues & OnlineEntryConnection) {
+  const form = useEntryForm(props.controller);
+  const actions = entryActionsOf(props.controller, form);
+  const screen = entryScreenOf(props.view, form.tab);
+  if (screen.waiting) return <ApprovalWaiting kind={screen.waiting} />;
   return (
     <>
       <Tabs
         tabs={TABS}
         selected={form.tab}
         onSelect={form.choose}
-        disabled={view.pending}
+        disabled={screen.pending}
         label="입장 방법"
         idPrefix="entry"
       />
@@ -26,31 +26,47 @@ export function OnlineEntry(props: OnlineEntryValues & OnlineEntryEvents) {
         aria-labelledby={`entry-tab-${form.tab}`}
       >
         {form.tab === 'create' ? (
-          <CreatePanel view={view} form={form} controller={controller} />
+          <CreatePanel
+            name={form.name}
+            nameError={screen.nameError}
+            pending={screen.pending}
+            onNameChange={form.changeName}
+            onCreate={actions.create}
+          />
         ) : (
-          <JoinPanel view={view} form={form} controller={controller} />
+          <JoinPanel
+            code={form.code}
+            codeError={screen.codeError}
+            name={form.name}
+            nameError={screen.nameError}
+            pending={screen.pending}
+            onCodeChange={form.changeCode}
+            onNameChange={form.changeName}
+            onJoin={actions.join}
+            onRecover={actions.recover}
+          />
         )}
       </div>
-      <EntryStatus phase={view.phase} />
-      {form.tab === 'join' && <BuyInOffer view={view} form={form} controller={controller} />}
-      {view.pending && view.error && (
-        <button onClick={() => void controller.retry()}>다시 시도</button>
+      <EntryStatus text={screen.status} />
+      {screen.showBuyInOffer && (
+        <BuyInOffer onRequest={actions.requestBuyIn} onClose={actions.dismiss} />
       )}
+      {screen.showRetry && <button onClick={actions.retry}>다시 시도</button>}
     </>
   );
 }
 
 // 방 만들기 탭: 이름 칸과 방 만들기 버튼
-function CreatePanel(props: FormValues & OnlineEntryEvents) {
-  const { view, form } = props;
+function CreatePanel(props: NameValues & PendingValues & NameEvents & { onCreate: () => void }) {
   return (
     <>
-      <NameField view={view} form={form} />
-      <button
-        className="primary"
-        disabled={view.pending}
-        onClick={() => void props.controller.create(form.name)}
-      >
+      <NameField
+        name={props.name}
+        nameError={props.nameError}
+        pending={props.pending}
+        onNameChange={props.onNameChange}
+      />
+      <button className="primary" disabled={props.pending} onClick={props.onCreate}>
         방 만들기
       </button>
     </>
@@ -58,35 +74,39 @@ function CreatePanel(props: FormValues & OnlineEntryEvents) {
 }
 
 // 방 참가 탭: 방 코드·이름 칸, 방 참가 버튼, 기존 플레이어 복구 버튼
-function JoinPanel(props: FormValues & OnlineEntryEvents) {
-  const { view, form, controller } = props;
+function JoinPanel(
+  props: CodeValues &
+    NameValues &
+    PendingValues &
+    CodeEvents &
+    NameEvents & { onJoin: () => void; onRecover: () => void },
+) {
+  const { pending } = props;
   return (
     <>
-      <EntryInput field="code" label="방 코드" error={fieldErrorOf(view, 'code')}>
+      <EntryInput field="code" label="방 코드" error={props.codeError}>
         {(aria) => (
           <input
             name="code"
-            value={form.code}
-            onChange={(event) => form.changeCode(event.target.value)}
-            disabled={view.pending}
+            value={props.code}
+            onChange={(event) => props.onCodeChange(event.target.value)}
+            disabled={pending}
             autoCapitalize="characters"
             {...aria}
           />
         )}
       </EntryInput>
-      <NameField view={view} form={form} />
-      <button
-        className="primary"
-        disabled={view.pending}
-        onClick={() => void controller.join(form.code, form.name)}
-      >
+      <NameField
+        name={props.name}
+        nameError={props.nameError}
+        pending={pending}
+        onNameChange={props.onNameChange}
+      />
+      <button className="primary" disabled={pending} onClick={props.onJoin}>
         방 참가
       </button>
       <p className="entry-help">이전에 이 방에 참가했던 플레이어만 사용할 수 있습니다.</p>
-      <button
-        disabled={view.pending}
-        onClick={() => void controller.requestRecovery(form.code, form.name)}
-      >
+      <button disabled={pending} onClick={props.onRecover}>
         기존 플레이어로 복구
       </button>
     </>
@@ -94,16 +114,15 @@ function JoinPanel(props: FormValues & OnlineEntryEvents) {
 }
 
 // 두 탭이 함께 쓰는 내 이름 칸
-function NameField(props: FormValues) {
-  const { view, form } = props;
+function NameField(props: NameValues & PendingValues & NameEvents) {
   return (
-    <EntryInput field="name" label="내 이름" error={fieldErrorOf(view, 'name')} help={NAME_HELP}>
+    <EntryInput field="name" label="내 이름" error={props.nameError} help={NAME_HELP}>
       {(aria) => (
         <input
           name="name"
-          value={form.name}
-          onChange={(event) => form.changeName(event.target.value)}
-          disabled={view.pending}
+          value={props.name}
+          onChange={(event) => props.onNameChange(event.target.value)}
+          disabled={props.pending}
           {...aria}
         />
       )}
@@ -117,28 +136,22 @@ function EntryInput(props: {
   label: string;
   error: string | null;
   help?: string;
-  children: (aria: { 'aria-invalid'?: true; 'aria-describedby'?: string }) => ReactNode;
+  children: (aria: EntryAria) => ReactNode;
 }) {
   const { field, error, help } = props;
-  const errorId = `entry-${field}-error`;
-  const helpId = `entry-${field}-help`;
-  const describedBy = error ? errorId : help ? helpId : undefined;
   return (
     <div className="entry-field">
       <label>
         {props.label}
-        {props.children({
-          ...(error ? { 'aria-invalid': true as const } : {}),
-          ...(describedBy ? { 'aria-describedby': describedBy } : {}),
-        })}
+        {props.children(entryAriaOf(field, error, help))}
       </label>
       {error ? (
-        <p role="alert" id={errorId} className="field-error">
+        <p role="alert" id={errorIdOf(field)} className="field-error">
           {error}
         </p>
       ) : (
         help && (
-          <p id={helpId} className="entry-help">
+          <p id={helpIdOf(field)} className="entry-help">
             {help}
           </p>
         )
@@ -147,27 +160,20 @@ function EntryInput(props: {
   );
 }
 
-// 방에 연결하는 중이거나 방장 승인을 기다리는 중임을 알린다
-function EntryStatus(props: { phase: OnlineView['phase'] }) {
-  if (props.phase === 'joining') return <p role="status">방에 연결하고 있습니다.</p>;
-  if (props.phase === 'recovering' || props.phase === 'buying-in')
-    return <p role="status">방장의 승인을 기다리고 있습니다.</p>;
-  return null;
+// 연결 중이거나 승인을 기다리는 중일 때의 안내 문구
+function EntryStatus(props: { text: string | null }) {
+  if (!props.text) return null;
+  return <p role="status">{props.text}</p>;
 }
 
-// 참가하려는 방의 게임이 이미 진행 중이면 바이인 신청을 권한다
-function BuyInOffer(props: FormValues & OnlineEntryEvents) {
-  const { view, form, controller } = props;
-  if (view.phase !== 'entry' || view.errorCode !== 'NOT_WAITING') return null;
+// 참가하려는 방의 게임이 이미 진행 중일 때 바이인 신청을 권하는 대화상자
+function BuyInOffer(props: { onRequest: () => void; onClose: () => void }) {
   return (
     <Dialog
       title="바이인 신청"
-      onClose={() => controller.dismissError()}
+      onClose={props.onClose}
       actions={
-        <button
-          className="primary"
-          onClick={() => void controller.requestBuyIn(form.code, form.name)}
-        >
+        <button className="primary" onClick={props.onRequest}>
           바이인 신청
         </button>
       }
@@ -187,7 +193,7 @@ function ApprovalWaiting(props: { kind: WaitingKind }) {
   );
 }
 
-// ─── 훅 ───
+// ─── 입력 상태 ───
 
 // 이름·방 코드 입력과 선택한 탭을 관리한다. 입력을 고치거나 탭을 바꾸면 해당 칸 오류를 지운다
 function useEntryForm(controller: OnlineController) {
@@ -218,16 +224,35 @@ function useEntryForm(controller: OnlineController) {
   return { name, code, tab, changeName, changeCode, choose };
 }
 
-// ─── 값 계산 ───
+// ─── 동작 ───
 
-// 주소의 code 값을 방 코드 형식으로 바꾼 초기 방 코드
-function initialCodeOf() {
-  return normalizeCode(new URLSearchParams(location.search).get('code') ?? '');
+// 입장 화면의 버튼이 부르는 컨트롤러 명령 묶음
+function entryActionsOf(controller: OnlineController, form: EntryForm) {
+  return {
+    create: () => void controller.create(form.name),
+    join: () => void controller.join(form.code, form.name),
+    recover: () => void controller.requestRecovery(form.code, form.name),
+    requestBuyIn: () => void controller.requestBuyIn(form.code, form.name),
+    dismiss: () => controller.dismissError(),
+    retry: () => void controller.retry(),
+  };
 }
 
-// 영문과 숫자만 남긴 뒤 소문자를 대문자로 바꾼다
-function normalizeCode(value: string) {
-  return value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+// ─── 화면 상태 ───
+
+// 컨트롤러 화면 값과 선택한 탭으로 무엇을 보여 줄지 정한다
+function entryScreenOf(view: OnlineView, tab: Tab) {
+  return {
+    waiting: waitingKindOf(view),
+    pending: view.pending,
+    nameError: fieldErrorOf(view, 'name'),
+    codeError: fieldErrorOf(view, 'code'),
+    status: statusTextOf(view.phase),
+    // 방 참가 탭에서 게임이 이미 진행 중이라는 거절을 받으면 바이인 신청을 권한다
+    showBuyInOffer: tab === 'join' && view.phase === 'entry' && view.errorCode === 'NOT_WAITING',
+    // 요청이 결과 불명으로 멈춰 오류를 표시 중이면 다시 시도를 제공한다
+    showRetry: !!(view.pending && view.error),
+  };
 }
 
 // 방장 승인을 기다리는 신청이 있으면 그 종류
@@ -237,9 +262,45 @@ function waitingKindOf(view: OnlineView): WaitingKind | null {
   return null;
 }
 
+// 연결 중이면 연결 안내, 복구·바이인 신청 중이면 승인 대기 안내
+function statusTextOf(phase: OnlineView['phase']) {
+  if (phase === 'joining') return '방에 연결하고 있습니다.';
+  if (phase === 'recovering' || phase === 'buying-in') return '방장의 승인을 기다리고 있습니다.';
+  return null;
+}
+
 // 서버 오류가 이 칸에 묶여 있으면 그 오류 문구
 function fieldErrorOf(view: OnlineView, field: EntryField) {
   return view.errorField === field ? view.error : null;
+}
+
+// 칸 오류가 있으면 잘못된 값으로 표시하고 오류 문구를, 없으면 도움말을 입력과 연결한다
+function entryAriaOf(field: EntryField, error: string | null, help: string | undefined): EntryAria {
+  const describedBy = error ? errorIdOf(field) : help ? helpIdOf(field) : undefined;
+  return {
+    ...(error ? { 'aria-invalid': true as const } : {}),
+    ...(describedBy ? { 'aria-describedby': describedBy } : {}),
+  };
+}
+
+// 칸 오류 문구의 DOM id
+function errorIdOf(field: EntryField) {
+  return `entry-${field}-error`;
+}
+
+// 칸 도움말의 DOM id
+function helpIdOf(field: EntryField) {
+  return `entry-${field}-help`;
+}
+
+// 주소의 code 값을 방 코드 형식으로 바꾼 초기 방 코드
+function initialCodeOf() {
+  return normalizeCode(new URLSearchParams(location.search).get('code') ?? '');
+}
+
+// 영문과 숫자만 남긴 뒤 소문자를 대문자로 바꾼다
+function normalizeCode(value: string) {
+  return value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
 }
 
 // ─── 상수 ───
@@ -255,16 +316,22 @@ const TABS = [
 type Tab = (typeof TABS)[number]['id'];
 type WaitingKind = '복구' | '바이인';
 type EntryForm = ReturnType<typeof useEntryForm>;
+// 입력 칸에 붙이는 오류·설명 연결 속성
+type EntryAria = { 'aria-invalid'?: true; 'aria-describedby'?: string };
 
 // 입장 화면이 보여 줄 컨트롤러 화면 값
 interface OnlineEntryValues {
   view: OnlineView;
 }
 
-// 입장 화면이 입력을 전달하는 컨트롤러
-interface OnlineEntryEvents {
+// 입장 화면이 입력과 명령을 연결하는 컨트롤러. 이 진입 컴포넌트만 받고, 하위 조각에는 onX 콜백으로 넘긴다
+interface OnlineEntryConnection {
   controller: OnlineController;
 }
 
-// 입장 화면 조각이 함께 받는 화면 값과 입력 상태
-type FormValues = OnlineEntryValues & { form: EntryForm };
+// 조각들이 함께 쓰는 값과 이벤트
+type NameValues = { name: string; nameError: string | null };
+type CodeValues = { code: string; codeError: string | null };
+type PendingValues = { pending: boolean };
+type NameEvents = { onNameChange: (value: string) => void };
+type CodeEvents = { onCodeChange: (value: string) => void };

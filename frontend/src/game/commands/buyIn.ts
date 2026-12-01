@@ -8,7 +8,7 @@ import type {
   TransitionContext,
 } from '../types';
 import { requireRule, type CommandHandler } from '../rule';
-import { emit } from '../round';
+import { emit } from '../ledger';
 
 // 바이인 명령별 핸들러 모음
 export const buyInHandlers: {

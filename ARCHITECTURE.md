@@ -100,7 +100,9 @@ HTML마다 자기 진입점을 로드한다. `local/index.html`은 [main.local.t
 첫 핸드의 SB·BB는 `initialBlindSeats`가 정하며 규칙과 준비 화면 표시가 같이 쓴다.
 상태 전이는 `createTournament`, `getLegalActions`, `transition`에 모여 있다.
 `transition`은 명령별 처리기를 고르는 입구다. 처리기는 `commands/`의 [setup.ts](frontend/src/game/commands/setup.ts)·[betting.ts](frontend/src/game/commands/betting.ts)·[flow.ts](frontend/src/game/commands/flow.ts)에 있다.
-핸드 진행 보조(납부·라운드·스트리트·지급)는 [round.ts](frontend/src/game/round.ts), 거절 처리는 [rule.ts](frontend/src/game/rule.ts)의 `requireRule`이다.
+핸드 진행 흐름(핸드 시작·차례·라운드 마감·스트리트·지급)은 [round.ts](frontend/src/game/round.ts), 거절 처리는 [rule.ts](frontend/src/game/rule.ts)의 `requireRule`이다.
+칩 납부·반환과 이벤트 기록은 [ledger.ts](frontend/src/game/ledger.ts)의 `pay`, `returnUncalled`, `emit`이 맡는다.
+새 핸드의 대기자 합류와 위치 결정은 [seating.ts](frontend/src/game/seating.ts)의 `seatJoiners`가 맡는다.
 `GameCommand`는 명령마다 필드가 정해진 판별 유니온이며, 처리기 목록은 모든 명령을 갖도록 타입으로 강제된다.
 베팅 초안 금액을 명령으로 바꾸는 분류는 [draft.ts](frontend/src/game/draft.ts)의 `classifyDraft`가 맡는다.
 팟·지급은 [settlement.ts](frontend/src/game/settlement.ts), 무결성 검사는 [invariants.ts](frontend/src/game/invariants.ts)가 담당한다.
@@ -236,7 +238,7 @@ PWA 등록은 로컬 게임에서 호출하는 `useLocalPWA`가 담당한다.
 | `commands/flow.ts` | `command/FlowCommands` |
 | `commands/buyIn.ts` | `command/BuyInCommands` |
 | (없음, 서버 전용) | `command/ForfeitCommand` |
-| `round.ts` | `Round` |
+| `round.ts`, `ledger.ts`, `seating.ts` | `Round` |
 | `legal.ts` | `Legal`, `LegalActions`, `LegalReasonCode` |
 | `settlement.ts` | `Settlement`, `SettlementPreview`, `PotAllocation` |
 | `positions.ts` | `Positions` |

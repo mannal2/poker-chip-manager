@@ -1,6 +1,7 @@
 import { getLegalActions } from '../legal';
 import { requireRule, type CommandHandler } from '../rule';
-import { emit, pay, resolveRound } from '../round';
+import { emit, pay } from '../ledger';
+import { resolveRound } from '../round';
 import { inPlay } from './flow';
 import type {
   GameCommand,

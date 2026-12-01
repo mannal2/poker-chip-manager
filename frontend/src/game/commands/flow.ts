@@ -1,7 +1,8 @@
 import { validChips } from '../settings';
 import type { GameCommand, GameEvent, GameState, Hand, TransitionContext } from '../types';
 import { requireRule, type CommandHandler } from '../rule';
-import { emit, settle } from '../round';
+import { emit } from '../ledger';
+import { settle } from '../round';
 
 // 핸드 흐름 명령별 핸들러 모음
 export const flowHandlers: {

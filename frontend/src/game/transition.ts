@@ -14,7 +14,7 @@ import { buyInHandlers } from './commands/buyIn';
 
 export { createTournament } from './tournament';
 export { getLegalActions } from './legal';
-export { returnUncalled } from './round';
+export { returnUncalled } from './ledger';
 
 /** Every command type needs a handler; adding a command without one fails to compile. */
 const handlers: { [K in GameCommand['type']]: CommandHandler<K> } = {

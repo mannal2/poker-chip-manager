@@ -8,45 +8,24 @@ export function OnlineEntry(props: OnlineEntryValues & OnlineEntryConnection) {
   const form = useEntryForm(props.controller);
   const actions = entryActionsOf(props.controller, form);
   const screen = entryScreenOf(props.view, form.tab);
+  const fields = entryFieldsOf(form, screen);
   if (screen.waiting) return <ApprovalWaiting kind={screen.waiting} />;
   return (
     <>
-      <Tabs
-        tabs={TABS}
-        selected={form.tab}
-        onSelect={form.choose}
-        disabled={screen.pending}
-        label="입장 방법"
-        idPrefix="entry"
-      />
-      <div
-        className="entry-panel"
-        id="entry-panel"
-        role="tabpanel"
-        aria-labelledby={`entry-tab-${form.tab}`}
-      >
+      <EntryTabs tab={form.tab} disabled={screen.pending} onSelect={form.choose} />
+      <EntryPanel tab={form.tab}>
         {form.tab === 'create' ? (
-          <CreatePanel
-            name={form.name}
-            nameError={screen.nameError}
-            pending={screen.pending}
-            onNameChange={form.changeName}
-            onCreate={actions.create}
-          />
+          <CreatePanel name={fields.name} pending={screen.pending} onCreate={actions.create} />
         ) : (
           <JoinPanel
-            code={form.code}
-            codeError={screen.codeError}
-            name={form.name}
-            nameError={screen.nameError}
+            code={fields.code}
+            name={fields.name}
             pending={screen.pending}
-            onCodeChange={form.changeCode}
-            onNameChange={form.changeName}
             onJoin={actions.join}
             onRecover={actions.recover}
           />
         )}
-      </div>
+      </EntryPanel>
       <EntryStatus text={screen.status} />
       {screen.showBuyInOffer && (
         <BuyInOffer onRequest={actions.requestBuyIn} onClose={actions.dismiss} />
@@ -56,16 +35,39 @@ export function OnlineEntry(props: OnlineEntryValues & OnlineEntryConnection) {
   );
 }
 
+// 방 만들기·방 참가 탭. 탭 목록, 접근성 이름, id 접두어는 입장 화면에서 고정이다
+function EntryTabs(props: { tab: Tab; disabled: boolean } & { onSelect: (tab: Tab) => void }) {
+  return (
+    <Tabs
+      tabs={TABS}
+      selected={props.tab}
+      onSelect={props.onSelect}
+      disabled={props.disabled}
+      label="입장 방법"
+      idPrefix="entry"
+    />
+  );
+}
+
+// 선택한 탭과 연결된 탭 패널 영역
+function EntryPanel(props: { tab: Tab; children: ReactNode }) {
+  return (
+    <div
+      className="entry-panel"
+      id="entry-panel"
+      role="tabpanel"
+      aria-labelledby={`entry-tab-${props.tab}`}
+    >
+      {props.children}
+    </div>
+  );
+}
+
 // 방 만들기 탭: 이름 칸과 방 만들기 버튼
-function CreatePanel(props: NameValues & PendingValues & NameEvents & { onCreate: () => void }) {
+function CreatePanel(props: { name: EntryFieldState } & PendingValues & { onCreate: () => void }) {
   return (
     <>
-      <NameField
-        name={props.name}
-        nameError={props.nameError}
-        pending={props.pending}
-        onNameChange={props.onNameChange}
-      />
+      <NameField field={props.name} />
       <button className="primary" disabled={props.pending} onClick={props.onCreate}>
         방 만들기
       </button>
@@ -75,33 +77,16 @@ function CreatePanel(props: NameValues & PendingValues & NameEvents & { onCreate
 
 // 방 참가 탭: 방 코드·이름 칸, 방 참가 버튼, 기존 플레이어 복구 버튼
 function JoinPanel(
-  props: CodeValues &
-    NameValues &
-    PendingValues &
-    CodeEvents &
-    NameEvents & { onJoin: () => void; onRecover: () => void },
+  props: { code: EntryFieldState; name: EntryFieldState } & PendingValues & {
+      onJoin: () => void;
+      onRecover: () => void;
+    },
 ) {
   const { pending } = props;
   return (
     <>
-      <EntryInput field="code" label="방 코드" error={props.codeError}>
-        {(aria) => (
-          <input
-            name="code"
-            value={props.code}
-            onChange={(event) => props.onCodeChange(event.target.value)}
-            disabled={pending}
-            autoCapitalize="characters"
-            {...aria}
-          />
-        )}
-      </EntryInput>
-      <NameField
-        name={props.name}
-        nameError={props.nameError}
-        pending={pending}
-        onNameChange={props.onNameChange}
-      />
+      <CodeField field={props.code} />
+      <NameField field={props.name} />
       <button className="primary" disabled={pending} onClick={props.onJoin}>
         방 참가
       </button>
@@ -113,16 +98,36 @@ function JoinPanel(
   );
 }
 
-// 두 탭이 함께 쓰는 내 이름 칸
-function NameField(props: NameValues & PendingValues & NameEvents) {
+// 방 참가 탭의 방 코드 칸
+function CodeField(props: { field: EntryFieldState }) {
+  const { field } = props;
   return (
-    <EntryInput field="name" label="내 이름" error={props.nameError} help={NAME_HELP}>
+    <EntryInput field="code" label="방 코드" error={field.error}>
+      {(aria) => (
+        <input
+          name="code"
+          value={field.value}
+          onChange={(event) => field.onChange(event.target.value)}
+          disabled={field.disabled}
+          autoCapitalize="characters"
+          {...aria}
+        />
+      )}
+    </EntryInput>
+  );
+}
+
+// 두 탭이 함께 쓰는 내 이름 칸
+function NameField(props: { field: EntryFieldState }) {
+  const { field } = props;
+  return (
+    <EntryInput field="name" label="내 이름" error={field.error} help={NAME_HELP}>
       {(aria) => (
         <input
           name="name"
-          value={props.name}
-          onChange={(event) => props.onNameChange(event.target.value)}
-          disabled={props.pending}
+          value={field.value}
+          onChange={(event) => field.onChange(event.target.value)}
+          disabled={field.disabled}
           {...aria}
         />
       )}
@@ -255,6 +260,24 @@ function entryScreenOf(view: OnlineView, tab: Tab) {
   };
 }
 
+// 이름·방 코드 칸의 값, 오류, 비활성 여부, 변경 콜백을 칸마다 묶는다
+function entryFieldsOf(form: EntryForm, screen: EntryScreen) {
+  return {
+    name: fieldStateOf(form.name, screen.nameError, screen.pending, form.changeName),
+    code: fieldStateOf(form.code, screen.codeError, screen.pending, form.changeCode),
+  };
+}
+
+// 입력 칸 하나의 묶음
+function fieldStateOf(
+  value: string,
+  error: string | null,
+  disabled: boolean,
+  onChange: (value: string) => void,
+): EntryFieldState {
+  return { value, error, disabled, onChange };
+}
+
 // 방장 승인을 기다리는 신청이 있으면 그 종류
 function waitingKindOf(view: OnlineView): WaitingKind | null {
   if (view.phase === 'recovering' && view.recovery?.status === 'PENDING') return '복구';
@@ -316,6 +339,7 @@ const TABS = [
 type Tab = (typeof TABS)[number]['id'];
 type WaitingKind = '복구' | '바이인';
 type EntryForm = ReturnType<typeof useEntryForm>;
+type EntryScreen = ReturnType<typeof entryScreenOf>;
 // 입력 칸에 붙이는 오류·설명 연결 속성
 type EntryAria = { 'aria-invalid'?: true; 'aria-describedby'?: string };
 
@@ -329,9 +353,13 @@ interface OnlineEntryConnection {
   controller: OnlineController;
 }
 
-// 조각들이 함께 쓰는 값과 이벤트
-type NameValues = { name: string; nameError: string | null };
-type CodeValues = { code: string; codeError: string | null };
+// 입력 칸 하나를 그리는 데 필요한 값과 변경 콜백. 칸 단위로는 값과 콜백을 한 묶음으로 넘긴다
+type EntryFieldState = {
+  value: string;
+  error: string | null;
+  disabled: boolean;
+  onChange: (value: string) => void;
+};
+
+// 요청 처리 중이라 버튼을 누를 수 없는지
 type PendingValues = { pending: boolean };
-type NameEvents = { onNameChange: (value: string) => void };
-type CodeEvents = { onCodeChange: (value: string) => void };

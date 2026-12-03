@@ -67,7 +67,7 @@ function invalidNames(names: string[]) {
 }
 
 // 칩 금액이 유효하지 않거나, SB가 BB 이상이거나, BB가 시작 칩보다 큰지 판단한다
-function invalidChipSettings(input: GameSettings) {
+export function invalidChipSettings(input: GameSettings) {
   return (
     ![input.initial, input.sb, input.bb].every(validChips) ||
     input.sb >= input.bb ||
@@ -76,7 +76,7 @@ function invalidChipSettings(input: GameSettings) {
 }
 
 // 버튼 좌석이 정수가 아니거나, 미지정(-1)부터 마지막 좌석까지의 범위를 벗어나는지 판단한다
-function invalidButton(button: number, count: number) {
+export function invalidButton(button: number, count: number) {
   return !Number.isInteger(button) || button < -1 || button >= count;
 }
 

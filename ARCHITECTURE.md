@@ -93,14 +93,16 @@ HTML마다 자기 진입점을 로드한다. `local/index.html`은 [main.local.t
 `/local/`은 앱 홈과 단일 기기 게임을 조합하는 `LocalGamePage`, `/online/`은 `OnlineApp`이며 `/`는 `/local/`로 문서 이동한다. 모드를 고르는 앱 홈은 `/local/`에 있다.
 온라인의 `useOnlineUpdate`는 서버 HTML을 `no-cache`로 조회해 현재 화면의 JS·CSS 목록과 비교한다. 최초 진입·화면 복귀·1분 주기로 확인하고, 새 배포가 있으면 `새 버전으로 새로고침` 버튼을 표시한다. 미확정 요청과 전송 대기 초안이 있을 때는 `OnlineController.canReload`가 새로고침을 막는다. 프런트엔드 Nginx는 HTML과 로컬 서비스 워커에 `Cache-Control: no-cache`를 설정한다.
 진입점이 나뉘어 온라인 번들에는 로컬 저장소·PWA 등록 코드가 들어가지 않는다. 온라인은 공통 게임 화면을 사용하고 라우터 라이브러리 없이 방 수명을 관리한다.
-온라인 관리 작업의 카드 선택 상태와 권한 검사는 `RoomPage`에서 관리한다. `GameScreen`의 선택 표시 슬롯이 하단 조작부를 대체하고, `Table`·`PlayerSeat`는 대상 카드만 강조하고 입력을 받는다. 공통 게임 규칙과 단일 기기 조작에는 관리 선택 상태를 저장하지 않는다. 기권과 기권 처리는 `RoomPage`의 두 단계 확인(실행 확인 → 방에 남기·나가기)을 거친 뒤 명령을 순서대로 보낸다.
+온라인 관리 작업의 카드 선택 상태와 권한 검사는 `RoomPage`의 화면 준비 훅 [useRoomPage.tsx](frontend/src/features/online-game/hooks/useRoomPage.tsx)에서 관리하고, 영역 컴포넌트는 [RoomParts.tsx](frontend/src/features/online-game/components/RoomParts.tsx)에 있다. `GameScreen`의 선택 표시 슬롯이 하단 조작부를 대체하고, `Table`·`PlayerSeat`는 대상 카드만 강조하고 입력을 받는다. 공통 게임 규칙과 단일 기기 조작에는 관리 선택 상태를 저장하지 않는다. 기권과 기권 처리는 `RoomPage`의 두 단계 확인(실행 확인 → 방에 남기·나가기)을 거친 뒤 명령을 순서대로 보낸다.
 
 게임 설정은 [settings.ts](frontend/src/game/settings.ts)의 `GameSettings`와 `validateSettings`에서 시작한다.
 턴과 딜러 위치는 [positions.ts](frontend/src/game/positions.ts)의 `nextSeat`, `nextPositions`가 계산한다.
 첫 핸드의 SB·BB는 `initialBlindSeats`가 정하며 규칙과 준비 화면 표시가 같이 쓴다.
 상태 전이는 `createTournament`, `getLegalActions`, `transition`에 모여 있다.
 `transition`은 명령별 처리기를 고르는 입구다. 처리기는 `commands/`의 [setup.ts](frontend/src/game/commands/setup.ts)·[betting.ts](frontend/src/game/commands/betting.ts)·[flow.ts](frontend/src/game/commands/flow.ts)에 있다.
-핸드 진행 보조(납부·라운드·스트리트·지급)는 [round.ts](frontend/src/game/round.ts), 거절 처리는 [rule.ts](frontend/src/game/rule.ts)의 `requireRule`이다.
+핸드 진행 흐름(핸드 시작·차례·라운드 마감·스트리트·지급)은 [round.ts](frontend/src/game/round.ts), 거절 처리는 [rule.ts](frontend/src/game/rule.ts)의 `requireRule`이다.
+칩 납부·반환과 이벤트 기록은 [ledger.ts](frontend/src/game/ledger.ts)의 `pay`, `returnUncalled`, `emit`이 맡는다.
+새 핸드의 대기자 합류와 위치 결정은 [seating.ts](frontend/src/game/seating.ts)의 `seatJoiners`가 맡는다.
 `GameCommand`는 명령마다 필드가 정해진 판별 유니온이며, 처리기 목록은 모든 명령을 갖도록 타입으로 강제된다.
 베팅 초안 금액을 명령으로 바꾸는 분류는 [draft.ts](frontend/src/game/draft.ts)의 `classifyDraft`가 맡는다.
 팟·지급은 [settlement.ts](frontend/src/game/settlement.ts), 무결성 검사는 [invariants.ts](frontend/src/game/invariants.ts)가 담당한다.
@@ -117,7 +119,9 @@ HTML마다 자기 진입점을 로드한다. `local/index.html`은 [main.local.t
 | `frontend/src/features/gameplay/model/`      | 화면용 데이터·배치·기록 변환                 | [tableView.ts](frontend/src/features/gameplay/model/tableView.ts): `buildTableView`; [history.ts](frontend/src/features/gameplay/model/history.ts): `historyRows`; [buyIn.ts](frontend/src/features/gameplay/model/buyIn.ts): `seatOptions`(바이인 자리 목록)          |
 | `frontend/src/features/gameplay/styles/`     | 게임 화면과 컨트롤 스타일                    | [header.css](frontend/src/features/gameplay/styles/header.css): 게임 헤더; [table.css](frontend/src/features/gameplay/styles/table.css), [controls.css](frontend/src/features/gameplay/styles/controls.css); [buyIn.css](frontend/src/features/gameplay/styles/buyIn.css): 바이인 대화상자 |
 
-`GameScreen`은 헤더·`Table`·하단 독의 상태별 분기·게임 대화상자와 UNDO 처리를 조립한다.
+`GameScreen`은 헤더·`Table`·하단 독·게임 대화상자의 배치만 보여 주고, 입력 상태 훅을 연결한다.
+각 화면 조각과 상태별 표시 조건은 [GameScreenParts.tsx](frontend/src/features/gameplay/components/GameScreenParts.tsx)가 맡는다.
+UNDO·베팅·정산·블라인드 예약을 잠금·권한 확인 후 명령으로 실행하는 일은 [screenActions.ts](frontend/src/features/gameplay/screenActions.ts)가 맡는다.
 모드는 `GameSession`(상태·잠금 여부·권한·허용 행동·화면 기준 좌석·조작 scope·`run`·`dispatch`·`notify`·`loadEvents`)과 준비 편집 콜백, 관리 메뉴 슬롯을 넘긴다.
 화면 기준 좌석 `viewSeat`은 게임 상태가 아니라 화면 값이다. 로컬은 고른 회전을, 온라인은 보는 사람의 자기 좌석을 넘긴다.
 권한은 [capabilities.ts](frontend/src/features/gameplay/model/capabilities.ts)의 `GameCapabilities`이며 로컬은 `fullCapabilities`를 넘긴다.
@@ -135,6 +139,7 @@ HTML마다 자기 진입점을 로드한다. `local/index.html`은 [main.local.t
 | `features/online-game/OnlineApp.tsx`, `RoomPage.tsx` | 입장·복구·종료 단계와 공통 게임 화면·관리 메뉴 조합 |
 | `hooks/useOnlineController.ts` | React 구독, 자동 복귀, 문서 종료와 BFCache 수명 |
 | `session/onlineController.ts` | 서버 스냅샷, 조작 세대·순번·결과 불명 요청 한 건, 재연결 실패 시 방·세션 확인, 세션 갱신 |
+| `session/onlineControllerModel.ts` | 컨트롤러가 쓰는 순수 판단(오래된 상태, 이어지는 상태, 재동기화 코드), 명령 본문, 입장 오류 문구 |
 | `session/roomMemory.ts`, `eventMemory.ts`, `requestPoller.ts` | 탭·브라우저 저장값, 알림용 최근 이벤트, 복구·바이인 신청 결과 조회 |
 | `api/client.ts`, `api/types.ts` | 메모리 CSRF 토큰·화면 스트림·REST와 수신 계약 검사 |
 | `realtime/roomSocket.ts` | 구독·PING/PONG·RESYNC·지터 재연결·오프라인 잠금·화면 복귀 |
@@ -163,8 +168,8 @@ HTML마다 자기 진입점을 로드한다. `local/index.html`은 [main.local.t
 | 위치                                           | 역할 한 줄                           | 핵심 파일·심볼                                                                                                                                                                                         |
 | ---------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `frontend/src/features/local-game/`            | 로컬 화면과 복구 수명 조합           | [LocalGamePage.tsx](frontend/src/features/local-game/LocalGamePage.tsx): `LocalGamePage`, `LocalGame`                                                                                                  |
-| `frontend/src/features/local-game/components/` | 로컬 홈·관리 메뉴                    | [LocalHome.tsx](frontend/src/features/local-game/components/LocalHome.tsx), [ManagerMenu.tsx](frontend/src/features/local-game/components/ManagerMenu.tsx)                                             |
-| `frontend/src/features/local-game/hooks/`      | 로컬 세션·인원·회전·효과 연결        | [useLocalSession.ts](frontend/src/features/local-game/hooks/useLocalSession.ts), `useLocalSetupExtras`, `useLocalChipMotion`                                                                           |
+| `frontend/src/features/local-game/components/` | 로컬 홈·관리 메뉴                    | [LocalHome.tsx](frontend/src/features/local-game/components/LocalHome.tsx), [ManagerMenu.tsx](frontend/src/features/local-game/components/ManagerMenu.tsx), [LocalGameParts.tsx](frontend/src/features/local-game/components/LocalGameParts.tsx)(복원 실패 안내·상태 안내·업데이트·확인 대화상자·토스트)                                             |
+| `frontend/src/features/local-game/hooks/`      | 로컬 세션·인원·회전·효과 연결        | [useLocalSession.ts](frontend/src/features/local-game/hooks/useLocalSession.ts), [useLocalGame.ts](frontend/src/features/local-game/hooks/useLocalGame.ts)(본 화면 준비와 영역별 값), `useLocalSetupExtras`, `useLocalChipMotion`                                                                           |
 | `frontend/src/features/local-game/model/`      | 로컬 화면 상태와 명령 기반 효과 계산 | [appState.ts](frontend/src/features/local-game/model/appState.ts): `AppState`, `mergeAppState`; [localChipTransfers.ts](frontend/src/features/local-game/model/localChipTransfers.ts): `chipTransfers` |
 | `frontend/src/features/local-game/storage/`    | 조작권·요청·검증·IndexedDB 원자 저장 | [controller.ts](frontend/src/features/local-game/storage/controller.ts): `LocalController`; [repository.ts](frontend/src/features/local-game/storage/repository.ts): `LocalRepository`                 |
 
@@ -172,6 +177,7 @@ HTML마다 자기 진입점을 로드한다. `local/index.html`은 [main.local.t
 내부 `LocalGame`은 세션·준비 편집·PWA·알림을 `GameSession`으로 묶어 `GameScreen`에 넘긴다.
 로딩·복원 오류 화면, 로컬 오류 배너, 홈, 업데이트 대화상자와 토스트 표시는 이 페이지에 남는다.
 `useLocalSession`은 세션 실행 중 저장소·컨트롤러와 실행 잠금을 관리한다.
+저장·재시도·진입·교체·나가기 동작은 [sessionActions.ts](frontend/src/features/local-game/sessionActions.ts)의 `localSessionActionsOf`가, 그 결과에 따른 화면 상태와 안내 문구는 [sessionStatus.ts](frontend/src/features/local-game/model/sessionStatus.ts)가 정한다.
 `useLocalNavigation`은 단일 기기 게임 진입을 같은 `/local/` 주소의 방문 이력에 기록한다. 뒤로가기는 앱 홈으로, 앞으로가기는 게임 진입으로 연결하며 저장 중에는 기존 홈 이동 검사를 통해 게임 화면을 유지한다.
 탭 사이 알림은 `useCrossTabOwnership`, 페이지 복귀 감지는 `usePageResume`이 맡는다.
 실행 잠금은 [commandRunner.ts](frontend/src/shared/async/commandRunner.ts)의 `createCommandRunner`이며, 삭제 확인 창은 페이지가 `ask` 콜백으로 넘긴다.
@@ -234,7 +240,7 @@ PWA 등록은 로컬 게임에서 호출하는 `useLocalPWA`가 담당한다.
 | `commands/flow.ts` | `command/FlowCommands` |
 | `commands/buyIn.ts` | `command/BuyInCommands` |
 | (없음, 서버 전용) | `command/ForfeitCommand` |
-| `round.ts` | `Round` |
+| `round.ts`, `ledger.ts`, `seating.ts` | `Round` |
 | `legal.ts` | `Legal`, `LegalActions`, `LegalReasonCode` |
 | `settlement.ts` | `Settlement`, `SettlementPreview`, `PotAllocation` |
 | `positions.ts` | `Positions` |

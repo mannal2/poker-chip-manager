@@ -6,6 +6,23 @@ export function nextSeat(from: number, eligible: boolean[]): number {
   }
   throw Error('NO_ELIGIBLE_SEAT');
 }
+// 기준 좌석의 이전 자리부터 거꾸로 순환하며 참가 자격이 있는 첫 좌석을 찾는다
+export function previousSeat(from: number, eligible: boolean[]): number {
+  for (let k = 1; k <= eligible.length; k++) {
+    const i = (from - k + eligible.length) % eligible.length;
+    if (eligible[i]) return i;
+  }
+  throw Error('NO_ELIGIBLE_SEAT');
+}
+// 헤즈업 직후 세 명 이상이 되면 이전 BB 다음 자리를 BB로 두고 거꾸로 SB와 버튼을 정한다
+export function positionsAfterHeadsUp(
+  alive: boolean[],
+  previous: { buttonSeat: number; sbSeat: number; bbSeat: number },
+) {
+  const bbSeat = nextSeat(previous.bbSeat, alive);
+  const sbSeat = previousSeat(bbSeat, alive);
+  return { buttonSeat: previousSeat(sbSeat, alive), sbSeat, bbSeat };
+}
 // 이전 핸드 기준으로 다음 핸드의 버튼과 블라인드 좌석을 정한다
 export function nextPositions(
   alive: boolean[],

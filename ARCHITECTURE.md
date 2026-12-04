@@ -139,6 +139,7 @@ UNDO·베팅·정산·블라인드 예약을 잠금·권한 확인 후 명령으
 | `features/online-game/OnlineApp.tsx`, `RoomPage.tsx` | 입장·복구·종료 단계와 공통 게임 화면·관리 메뉴 조합 |
 | `hooks/useOnlineController.ts` | React 구독, 자동 복귀, 문서 종료와 BFCache 수명 |
 | `session/onlineController.ts` | 서버 스냅샷, 조작 세대·순번·결과 불명 요청 한 건, 재연결 실패 시 방·세션 확인, 세션 갱신 |
+| `session/onlineControllerModel.ts` | 컨트롤러가 쓰는 순수 판단(오래된 상태, 이어지는 상태, 재동기화 코드), 명령 본문, 입장 오류 문구 |
 | `session/roomMemory.ts`, `eventMemory.ts`, `requestPoller.ts` | 탭·브라우저 저장값, 알림용 최근 이벤트, 복구·바이인 신청 결과 조회 |
 | `api/client.ts`, `api/types.ts` | 메모리 CSRF 토큰·화면 스트림·REST와 수신 계약 검사 |
 | `realtime/roomSocket.ts` | 구독·PING/PONG·RESYNC·지터 재연결·오프라인 잠금·화면 복귀 |

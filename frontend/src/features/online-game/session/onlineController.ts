@@ -1,18 +1,21 @@
 import { normalizeName } from '../../../game/settings';
 import type { GameEvent, WinnerSelection } from '../../../game/types';
 import { messageFor } from '../../gameplay/model/errorMessages';
-import { ApiOpenError, type ApiClient, type ApiResult } from '../api/client';
+import type { ApiClient, ApiResult } from '../api/client';
 import {
   isCommandResponse,
   isControlResponse,
   isJoinResponse,
-  isOlderSnapshot,
   isBuyInRequestResponse,
   isBuyInStatus,
   isRecoveryRequestResponse,
   isRecoveryStatus,
   isRoomSnapshot,
+  type BuyInRequestResponse,
   type BuyInStatus,
+  type CommandResponse,
+  type ControlResponse,
+  type RecoveryRequestResponse,
   type RecoveryStatus,
   type RoomSnapshot,
   type ServerCommand,
@@ -36,53 +39,35 @@ import {
   savedRoomId,
   tabControls,
 } from './roomMemory';
+import {
+  BUY_IN_CANCELLED,
+  BUY_IN_END_REASONS,
+  CONNECTION_ERROR,
+  PHASES,
+  RECOVERY_END_REASONS,
+  SESSION_REFRESH_MS,
+  TOO_MANY_SCREENS,
+  UNKNOWN_RESULT,
+  commandBodyOf,
+  continuousMessage,
+  entryErrorField,
+  finalPhaseOf,
+  hasUndo,
+  isEntering,
+  isLostRoom,
+  leaveAlreadyDone,
+  needsResync,
+  openFailureOf,
+  outdatedSnapshot,
+  requestFailureMessageOf,
+  requestNotFound,
+  sameVersionMessage,
+  validRoomCode,
+  type EntryField,
+  type Request,
+} from './onlineControllerModel';
 
-// 입장 화면에서 오류를 묶을 수 있는 입력 칸
-export type EntryField = 'name' | 'code';
-// 서버 거절 코드가 가리키는 입장 칸을 찾고 칸과 무관하면 null을 돌려준다
-export function entryErrorField(code: string | undefined): EntryField | null {
-  if (code === 'INVALID_NAME' || code === 'DUPLICATE_NAME' || code === 'RECOVERY_TARGET_NOT_FOUND')
-    return 'name';
-  return code === 'ROOM_NOT_FOUND' ? 'code' : null;
-}
-// 화면이 구독하는 온라인 상태
-export interface OnlineView {
-  phase:
-    'entry' | 'joining' | 'recovering' | 'buying-in' | 'room' | 'gone' | 'revoked' | 'incompatible';
-  snapshot: RoomSnapshot | null;
-  effectsFromVersion?: number | null;
-  connection: 'online' | 'syncing' | 'offline' | 'replaced';
-  hasControl: boolean;
-  pending: boolean;
-  recovery: RecoveryStatus | null;
-  buyIn: BuyInStatus | null;
-  error: string | null;
-  errorField: EntryField | null;
-  // 입장 화면이 거절 종류에 따라 다음 조작을 고를 수 있게 남기는 서버 오류 코드
-  errorCode?: string | null;
-}
-// 컨트롤러가 쓰는 소켓 기능
-type SocketPort = Pick<RoomSocket, 'subscribe' | 'resync' | 'reconnect' | 'close'>;
-// 칩 효과 재생에 필요한 확정 변경
-type Confirmed = { events: SnapshotMessage['events']; previous: RoomSnapshot; next: RoomSnapshot };
-// 결과를 확인할 때까지 보관하는 요청
-type Request = {
-  path: string;
-  body: Record<string, unknown>;
-  kind: 'entry' | 'recovery' | 'buyIn' | 'control' | 'command';
-  draft: boolean;
-  scopeRevision?: number;
-  unresolved?: boolean;
-  limited?: boolean;
-};
-const CONNECTION_ERROR = '서버에 연결하지 못했습니다. 연결 상태를 확인해 주세요.';
-const UNKNOWN_RESULT = '요청 결과를 확인하지 못했습니다. 다시 확인해 주세요.';
-const TOO_MANY_SCREENS = '지금은 서버 연결이 많습니다. 잠시 후 자동으로 다시 연결합니다.';
-const PHASES = { entry: 'joining', recovery: 'recovering', buyIn: 'buying-in' } as const;
-const LOST_ROOM_CODES = ['NO_SESSION', 'ROOM_NOT_FOUND'];
-const BUY_IN_DUPLICATE_NAME =
-  '같은 이름의 플레이어가 있습니다. 기기를 바꾸셨다면 복구를 신청해 주세요.';
-const BUY_IN_CANCELLED = '바이인이 취소되었습니다.';
+export type { EntryField } from './onlineControllerModel';
 
 // 서버 상태와 요청 원장 및 화면 수명을 함께 관리한다
 export class OnlineController {
@@ -131,6 +116,8 @@ export class OnlineController {
     private readonly makeSocket: (handlers: RoomSocketHandlers) => SocketPort,
   ) {}
 
+  // ─── 구독과 조회 ───
+
   // 외부 저장소가 같은 객체를 읽도록 현재 화면을 반환한다
   getView = (): OnlineView => this.view;
   // 서버 이벤트를 변형하지 않고 최근 이벤트의 표시 이름 메타데이터를 제공한다
@@ -177,6 +164,9 @@ export class OnlineController {
     this.view = { ...this.view, ...patch, ...field, ...code };
     this.listeners.forEach((listener) => listener());
   }
+
+  // ─── 세션 준비 ───
+
   // 활성 화면의 세션과 스트림을 한 번 준비한다
   private async open(): Promise<boolean> {
     if (this.opened) return true;
@@ -192,15 +182,7 @@ export class OnlineController {
     } catch (failure) {
       if (epoch === this.epoch) {
         this.opening = null;
-        const code =
-          failure instanceof ApiOpenError && 'code' in failure.result
-            ? failure.result.code
-            : undefined;
-        this.update({
-          phase: code === 'PROTOCOL_INCOMPATIBLE' ? 'incompatible' : 'entry',
-          pending: false,
-          error: code ? messageFor(code) : CONNECTION_ERROR,
-        });
+        this.update({ ...openFailureOf(failure), pending: false });
       }
       return false;
     }
@@ -209,14 +191,15 @@ export class OnlineController {
     }
     this.opened = true;
     this.streamSequence = 0;
-    document.addEventListener('visibilitychange', this.onVisible);
-    this.refreshTimer = setInterval(
-      () => {
-        if (document.visibilityState === 'visible') void this.api.refresh();
-      },
-      6 * 60 * 60 * 1000,
-    );
+    this.startSessionRefresh();
     return true;
+  }
+  // 화면 복귀 때와 6시간마다 세션을 갱신한다
+  private startSessionRefresh(): void {
+    document.addEventListener('visibilitychange', this.onVisible);
+    this.refreshTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') void this.api.refresh();
+    }, SESSION_REFRESH_MS);
   }
   // 화면 복귀 시 세션을 갱신한다
   private onVisible = (): void => {
@@ -231,6 +214,9 @@ export class OnlineController {
       sequence: ++this.streamSequence,
     };
   }
+
+  // ─── 입장 ───
+
   // 사용자가 고친 칸에 묶인 오류만 지운다
   clearFieldError(field: EntryField): void {
     if (this.view.errorField === field) this.update({ error: null, errorField: null });
@@ -271,8 +257,7 @@ export class OnlineController {
       this.update({ error: messageFor('INVALID_NAME'), errorField: 'name' });
       return Promise.resolve(false);
     }
-    // 서버가 생성하는 코드와 같은 문자 집합과 길이를 확인한다
-    if (!/^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{6}$/i.test(code.trim())) {
+    if (!validRoomCode(code)) {
       this.update({ error: '방 코드를 정확히 입력해 주세요.', errorField: 'code' });
       return Promise.resolve(false);
     }
@@ -315,14 +300,17 @@ export class OnlineController {
     if (buyIn) return this.resumeBuyIn(buyIn);
     const roomId = savedRoomId();
     if (!roomId) return false;
+    return this.resumeRoom(roomId);
+  }
+  // 저장한 방의 최신 상태를 읽어 방 화면으로 돌아간다. 방이 사라졌으면 저장값을 지운다
+  private async resumeRoom(roomId: string): Promise<boolean> {
     const epoch = this.epoch;
     this.update({ phase: 'joining', pending: true });
     if (!(await this.open()) || epoch !== this.epoch) return false;
     const result = await this.api.get(`/api/rooms/${encodeURIComponent(roomId)}/state`);
     if (epoch !== this.epoch) return false;
     if (!result.ok || !isRoomSnapshot(result.body)) {
-      if (!result.ok && !('unknown' in result) && LOST_ROOM_CODES.includes(result.code ?? ''))
-        forgetRoom();
+      if (!result.ok && !('unknown' in result) && isLostRoom(result.code)) forgetRoom();
       this.update({
         phase: 'entry',
         pending: false,
@@ -372,12 +360,20 @@ export class OnlineController {
     this.connect();
     return true;
   }
+
+  // ─── 소켓 ───
+
   // 현재 수명에 속한 소켓 콜백만 처리한다
   private connect(): void {
     this.socket?.close();
     const epoch = this.epoch;
     this.update({ connection: 'syncing' });
-    this.socket = this.makeSocket({
+    this.socket = this.makeSocket(this.socketHandlersOf(epoch));
+    this.socket.subscribe(this.view.snapshot!.roomId, this.view.snapshot!.stateVersion);
+  }
+  // 이 수명(epoch)에서 만든 소켓의 알림 처리기. 수명이 바뀐 뒤 도착한 알림은 무시한다
+  private socketHandlersOf(epoch: number): RoomSocketHandlers {
+    return {
       // 수신 상태를 적용한 뒤 연결 동기화를 확정한다
       onSnapshot: (message) => {
         if (epoch !== this.epoch || !this.active) return;
@@ -408,20 +404,23 @@ export class OnlineController {
       // 열린 소켓에서도 스냅샷을 받기 전에는 조작을 잠근다
       onState: (state) => {
         if (epoch !== this.epoch || !this.active) return;
-        this.queuedDraft = null;
-        this.update({ connection: state === 'waiting' ? 'offline' : 'syncing' });
-        if (state === 'waiting' && ++this.socketFailures >= 2) void this.probeRoom();
-        if (state === 'open' && this.request) {
-          const request = this.request;
-          // 재접속 전에 시작한 전송도 제한 시간 뒤에 같은 원장에서 조회한다
-          void Promise.resolve(this.processing).then(() => {
-            if (this.request === request && !request.limited && this.view.connection !== 'offline')
-              void this.retry();
-          });
-        }
+        this.socketStateChanged(state);
       },
-    });
-    this.socket.subscribe(this.view.snapshot!.roomId, this.view.snapshot!.stateVersion);
+    };
+  }
+  // 소켓 연결 상태가 바뀌면 조작을 잠그고, 연결이 계속 실패하면 방을 확인하고, 다시 열리면 결과 불명 요청을 조회한다
+  private socketStateChanged(state: Parameters<RoomSocketHandlers['onState']>[0]): void {
+    this.queuedDraft = null;
+    this.update({ connection: state === 'waiting' ? 'offline' : 'syncing' });
+    if (state === 'waiting' && ++this.socketFailures >= 2) void this.probeRoom();
+    if (state === 'open' && this.request) {
+      const request = this.request;
+      // 재접속 전에 시작한 전송도 제한 시간 뒤에 같은 원장에서 조회한다
+      void Promise.resolve(this.processing).then(() => {
+        if (this.request === request && !request.limited && this.view.connection !== 'offline')
+          void this.retry();
+      });
+    }
   }
   // 소켓 거절 사유는 브라우저가 알 수 없으므로 재연결이 이어지면 방과 세션을 HTTP로 확인한다
   private async probeRoom(): Promise<void> {
@@ -432,20 +431,16 @@ export class OnlineController {
     const result = await this.api.get(`/api/rooms/${encodeURIComponent(snapshot.roomId)}/state`);
     if (epoch !== this.epoch) return;
     this.probing = false;
-    if (!result.ok && !('unknown' in result) && LOST_ROOM_CODES.includes(result.code ?? ''))
-      this.finish('ROOM_GONE');
+    if (!result.ok && !('unknown' in result) && isLostRoom(result.code)) this.finish('ROOM_GONE');
   }
+
+  // ─── 상태 적용 ───
+
   // 토너먼트와 버전 쌍으로 상태 적용 및 효과 재생을 결정한다
   private apply(next: RoomSnapshot, message?: SnapshotMessage, ownAction = false): boolean {
     const previous = this.view.snapshot;
     const same = previous?.tournamentId === next.tournamentId;
-    if (
-      previous?.roomId === next.roomId &&
-      previous.you.participantId === next.you.participantId &&
-      previous.you.controlGeneration > next.you.controlGeneration
-    )
-      return false;
-    if (previous && same && isOlderSnapshot(next, previous)) return false;
+    if (outdatedSnapshot(previous, next, same)) return false;
     if (next.you.controlGeneration !== this.grantedGeneration) this.queuedDraft = null;
     if (!same) {
       ++this.scopeRevision;
@@ -453,54 +448,64 @@ export class OnlineController {
     }
     const fresh = this.eventMemory.record(message?.events ?? [], next, previous);
     if (fresh.length) this.observed.forEach((listener) => listener(fresh));
-    if (
-      previous &&
-      same &&
-      message &&
-      next.stateVersion === previous.stateVersion &&
-      next.draftVersion === previous.draftVersion &&
-      message.previousVersion !== null
-    ) {
-      // HTTP가 먼저 확정한 자기 행동은 이벤트가 도착한 지금 효과를 재생한다
-      const awaiting = this.awaitingEvents;
-      if (
-        fresh.length &&
-        !fresh.some((event) => event.type === 'UNDO') &&
-        awaiting?.version === next.stateVersion &&
-        awaiting.previous.stateVersion === message.previousVersion
-      ) {
-        this.awaitingEvents = null;
-        this.confirmed.forEach((listener) =>
-          listener({ events: fresh, previous: awaiting.previous, next }),
-        );
-        this.update({ snapshot: next });
-      }
+    if (sameVersionMessage(previous, next, message, same)) {
+      this.replayAwaitedEffects(fresh, next, message);
       return true;
     }
-    const continuous =
-      previous &&
-      same &&
-      message?.previousVersion === previous.stateVersion &&
-      next.stateVersion > previous.stateVersion;
+    this.commitSnapshot(previous, next, message, same, ownAction, fresh);
+    return true;
+  }
+  // HTTP가 먼저 확정한 자기 행동은 이벤트가 도착한 지금 효과를 재생한다
+  private replayAwaitedEffects(
+    fresh: GameEvent[],
+    next: RoomSnapshot,
+    message: SnapshotMessage,
+  ): void {
+    const awaiting = this.awaitingEvents;
+    if (
+      fresh.length &&
+      !hasUndo(fresh) &&
+      awaiting?.version === next.stateVersion &&
+      awaiting.previous.stateVersion === message.previousVersion
+    ) {
+      this.awaitingEvents = null;
+      this.confirmed.forEach((listener) =>
+        listener({ events: fresh, previous: awaiting.previous, next }),
+      );
+      this.update({ snapshot: next });
+    }
+  }
+  // 새 상태를 화면에 적용한다. 이어지는 상태면 효과를 먼저 알리고, HTTP가 먼저 확정한 자기 행동이면 이벤트를 기다린다
+  private commitSnapshot(
+    previous: RoomSnapshot | null,
+    next: RoomSnapshot,
+    message: SnapshotMessage | undefined,
+    same: boolean,
+    ownAction: boolean,
+    fresh: GameEvent[],
+  ): void {
+    const continuous = continuousMessage(previous, next, message, same);
     const confirmedByHttp =
       !!previous && same && ownAction && next.stateVersion > previous.stateVersion;
     this.awaitingEvents = confirmedByHttp ? { previous, version: next.stateVersion } : null;
     try {
       if (continuous)
-        this.confirmed.forEach((listener) => listener({ events: fresh, previous, next }));
+        this.confirmed.forEach((listener) =>
+          listener({ events: fresh, previous: previous!, next }),
+        );
     } finally {
       // 구독자가 이전 DOM에서 좌표를 준비한 뒤 확정 상태를 화면에 적용한다
       this.update({
         snapshot: next,
         effectsFromVersion:
-          confirmedByHttp || (continuous && !fresh.some((event) => event.type === 'UNDO'))
-            ? previous!.stateVersion
-            : null,
+          confirmedByHttp || (continuous && !hasUndo(fresh)) ? previous!.stateVersion : null,
         hasControl: next.you.controlGeneration === this.grantedGeneration,
       });
     }
-    return true;
   }
+
+  // ─── 명령 전송 ───
+
   // 일반 명령 목록을 초안 뒤에서 순서대로 실행한다
   async send(commands: ServerCommand[]): Promise<boolean> {
     if (
@@ -566,17 +571,7 @@ export class OnlineController {
       scopeRevision: this.scopeRevision,
       draft,
       path: `/api/rooms/${encodeURIComponent(state.roomId)}/commands`,
-      body: {
-        protocolVersion: 1,
-        requestId: crypto.randomUUID(),
-        sequence: ++this.sequence,
-        controlGeneration: this.grantedGeneration,
-        expectedStateVersion: state.stateVersion,
-        tournamentId: state.tournamentId,
-        ...(command.handScoped ? { handId: state.game?.hand?.id ?? null } : {}),
-        type: command.type,
-        ...(command.payload ? { payload: structuredClone(command.payload) } : {}),
-      },
+      body: commandBodyOf(state, command, ++this.sequence, this.grantedGeneration),
     };
     return this.execute(false);
   }
@@ -603,6 +598,9 @@ export class OnlineController {
     };
     return this.execute(false);
   }
+
+  // ─── 요청 원장 ───
+
   // 결과 불명 요청을 보관된 식별자와 본문으로 해결한다
   retry(): Promise<boolean> {
     return this.processing ?? (this.request ? this.execute(true) : Promise.resolve(false));
@@ -648,140 +646,143 @@ export class OnlineController {
   private async perform(lookup: boolean): Promise<boolean> {
     const request = this.request!;
     const epoch = this.epoch;
-    let result: ApiResult<unknown>;
-    if (lookup && request.kind === 'command') {
-      result = await this.api.get(
-        `/api/rooms/${encodeURIComponent(this.view.snapshot!.roomId)}/requests/${encodeURIComponent(String(request.body.requestId))}`,
-      );
-      if (epoch !== this.epoch) return false;
-      if (
-        !result.ok &&
-        !('unknown' in result) &&
-        result.status === 404 &&
-        result.code === 'ROOM_NOT_FOUND' &&
-        request.body.type === 'LEAVE'
-      ) {
-        this.completeLeave();
-        return true;
-      }
-      if (!result.ok && !('unknown' in result) && result.code === 'REQUEST_NOT_FOUND')
-        result = await this.api.post(request.path, request.body);
-    } else result = await this.api.post(request.path, request.body);
-    if (epoch !== this.epoch) return false;
+    const result = await this.sendOrLookup(request, lookup, epoch);
+    if (result === 'left') return true;
+    if (result === 'stale' || epoch !== this.epoch) return false;
     if ('unknown' in result)
       return result.code
         ? this.limitedResult(request, result.code, result.retryAfter)
         : this.unknownResult(request);
     const body = result.body;
-    if (request.kind === 'command' && isCommandResponse(body)) {
-      if (body.requestId !== request.body.requestId || body.sequence !== request.body.sequence) {
-        return this.unknownResult(request);
-      }
-      if (body.latestState && request.scopeRevision === this.scopeRevision)
-        this.apply(
-          body.latestState,
-          undefined,
-          body.outcome === 'APPLIED' && request.body.type !== 'UNDO',
-        );
-      this.request = null;
-      this.update({
-        pending: this.sending,
-        error: body.outcome === 'REJECTED' ? messageFor(body.code) : null,
-      });
-      if (body.outcome === 'REJECTED') {
-        await this.reject(body.code);
-        return false;
-      }
-      if (request.body.type === 'LEAVE') this.completeLeave();
-      return true;
-    }
-    if (!result.ok) {
-      const entering =
-        request.kind === 'entry' || request.kind === 'recovery' || request.kind === 'buyIn';
-      if (result.code === 'NO_SESSION' && entering) return this.sessionExpired();
-      this.request = null;
-      this.update({
-        pending: this.sending,
-        error:
-          request.kind === 'recovery' && result.code === 'RECOVERY_TARGET_NOT_FOUND'
-            ? `이 방에 '${String(request.body.name)}' 플레이어가 없습니다.`
-            : request.kind === 'buyIn' && result.code === 'DUPLICATE_NAME'
-              ? BUY_IN_DUPLICATE_NAME
-              : messageFor(result.code),
-        ...(entering
-          ? {
-              phase: 'entry' as const,
-              errorField: entryErrorField(result.code),
-              errorCode: result.code ?? null,
-            }
-          : {}),
-      });
-      if (
-        result.code !== 'ROOM_NOT_FOUND' ||
-        request.kind === 'command' ||
-        request.kind === 'control'
-      )
-        await this.reject(result.code);
-      return false;
-    }
+    if (request.kind === 'command' && isCommandResponse(body))
+      return this.commandSettled(request, body);
+    if (!result.ok) return this.requestFailed(request, result.code);
     if (request.kind === 'entry' && isJoinResponse(body)) {
       this.request = null;
       return this.joined(body);
     }
-    if (request.kind === 'recovery' && isRecoveryRequestResponse(body)) {
-      this.request = null;
-      rememberRecovery(body.recoveryRequestId);
-      this.update({
-        pending: false,
-        error: null,
-        recovery: {
-          recoveryRequestId: body.recoveryRequestId,
-          status: body.status === 'APPROVED' ? 'PENDING' : body.status,
-        },
-      });
-      this.pollRecovery(body.recoveryRequestId);
-      return true;
+    if (request.kind === 'recovery' && isRecoveryRequestResponse(body))
+      return this.recoveryRequested(body);
+    if (request.kind === 'buyIn' && isBuyInRequestResponse(body)) return this.buyInRequested(body);
+    if (request.kind === 'control' && this.ownControlResponse(request, body))
+      return this.controlGranted(request, body);
+    return this.unknownResult(request);
+  }
+  // 요청을 보낸다. 재시도면 명령은 먼저 원장을 조회하고, 원장에 없을 때만 같은 본문으로 다시 보낸다
+  private async sendOrLookup(
+    request: Request,
+    lookup: boolean,
+    epoch: number,
+  ): Promise<ApiResult<unknown> | 'stale' | 'left'> {
+    if (!lookup || request.kind !== 'command') return this.api.post(request.path, request.body);
+    const result = await this.api.get(
+      `/api/rooms/${encodeURIComponent(this.view.snapshot!.roomId)}/requests/${encodeURIComponent(String(request.body.requestId))}`,
+    );
+    if (epoch !== this.epoch) return 'stale';
+    if (leaveAlreadyDone(result, request)) {
+      this.completeLeave();
+      return 'left';
     }
-    if (request.kind === 'buyIn' && isBuyInRequestResponse(body)) {
-      this.request = null;
-      rememberBuyIn(body.buyInRequestId);
-      this.update({
-        pending: false,
-        error: null,
-        buyIn: {
-          buyInRequestId: body.buyInRequestId,
-          status: body.status === 'APPROVED' ? 'PENDING' : body.status,
-        },
-      });
-      this.pollBuyIn(body.buyInRequestId);
-      return true;
+    if (requestNotFound(result)) return this.api.post(request.path, request.body);
+    return result;
+  }
+  // 명령 응답을 확인해 최신 상태를 적용하고 원장을 비운다. 거절이면 이유에 맞게 복구하고, 나가기면 방을 떠난다
+  private async commandSettled(request: Request, body: CommandResponse): Promise<boolean> {
+    if (body.requestId !== request.body.requestId || body.sequence !== request.body.sequence) {
+      return this.unknownResult(request);
     }
-    if (
-      request.kind === 'control' &&
+    if (body.latestState && request.scopeRevision === this.scopeRevision)
+      this.apply(
+        body.latestState,
+        undefined,
+        body.outcome === 'APPLIED' && request.body.type !== 'UNDO',
+      );
+    this.request = null;
+    this.update({
+      pending: this.sending,
+      error: body.outcome === 'REJECTED' ? messageFor(body.code) : null,
+    });
+    if (body.outcome === 'REJECTED') {
+      await this.reject(body.code);
+      return false;
+    }
+    if (request.body.type === 'LEAVE') this.completeLeave();
+    return true;
+  }
+  // 처리되지 않고 거절된 요청의 오류를 보여 준다. 입장 중이면 입장 화면으로 돌아가고, 세션이 만료됐으면 새 세션을 열게 한다
+  private async requestFailed(request: Request, code: string | undefined): Promise<boolean> {
+    const entering = isEntering(request.kind);
+    if (code === 'NO_SESSION' && entering) return this.sessionExpired();
+    this.request = null;
+    this.update({
+      pending: this.sending,
+      error: requestFailureMessageOf(request, code),
+      ...(entering
+        ? { phase: 'entry' as const, errorField: entryErrorField(code), errorCode: code ?? null }
+        : {}),
+    });
+    if (code !== 'ROOM_NOT_FOUND' || request.kind === 'command' || request.kind === 'control')
+      await this.reject(code);
+    return false;
+  }
+  // 복구 신청이 접수되면 저장하고 결과 조회를 시작한다
+  private recoveryRequested(body: RecoveryRequestResponse): boolean {
+    this.request = null;
+    rememberRecovery(body.recoveryRequestId);
+    this.update({
+      pending: false,
+      error: null,
+      recovery: {
+        recoveryRequestId: body.recoveryRequestId,
+        status: body.status === 'APPROVED' ? 'PENDING' : body.status,
+      },
+    });
+    this.pollRecovery(body.recoveryRequestId);
+    return true;
+  }
+  // 바이인 신청이 접수되면 저장하고 결과 조회를 시작한다
+  private buyInRequested(body: BuyInRequestResponse): boolean {
+    this.request = null;
+    rememberBuyIn(body.buyInRequestId);
+    this.update({
+      pending: false,
+      error: null,
+      buyIn: {
+        buyInRequestId: body.buyInRequestId,
+        status: body.status === 'APPROVED' ? 'PENDING' : body.status,
+      },
+    });
+    this.pollBuyIn(body.buyInRequestId);
+    return true;
+  }
+  // 보낸 요청에 대한 응답이고, 같은 방의 같은 참가자에 대한 조작권 응답인지 판단한다
+  private ownControlResponse(request: Request, body: unknown): body is ControlResponse {
+    return (
       isControlResponse(body, request.body) &&
       body.latestState.roomId === this.view.snapshot?.roomId &&
       body.latestState.you.participantId === this.view.snapshot.you.participantId
-    ) {
-      this.request = null;
-      this.grantedGeneration = body.controlGeneration;
-      this.sequence = 0;
-      const sameScope = request.scopeRevision === this.scopeRevision;
-      if (sameScope) this.apply(body.latestState);
-      let snapshot = this.view.snapshot;
-      const observed = body.latestState.you.controlGeneration;
-      // 토너먼트가 바뀐 뒤의 응답에서는 같은 자리의 더 높은 조작 세대만 반영한다
-      if (!sameScope && observed > snapshot.you.controlGeneration)
-        snapshot = { ...snapshot, you: { ...snapshot.you, controlGeneration: observed } };
-      markTabControl(snapshot.roomId);
-      this.update({
-        snapshot,
-        pending: false,
-        hasControl: this.grantedGeneration === snapshot.you.controlGeneration,
-        error: null,
-      });
-      return true;
-    }
-    return this.unknownResult(request);
+    );
+  }
+  // 조작권을 받으면 새 세대로 순번을 다시 시작하고 이 탭이 조작 중임을 표시한다
+  private controlGranted(request: Request, body: ControlResponse): boolean {
+    this.request = null;
+    this.grantedGeneration = body.controlGeneration;
+    this.sequence = 0;
+    const sameScope = request.scopeRevision === this.scopeRevision;
+    if (sameScope) this.apply(body.latestState);
+    let snapshot = this.view.snapshot!;
+    const observed = body.latestState.you.controlGeneration;
+    // 토너먼트가 바뀐 뒤의 응답에서는 같은 자리의 더 높은 조작 세대만 반영한다
+    if (!sameScope && observed > snapshot.you.controlGeneration)
+      snapshot = { ...snapshot, you: { ...snapshot.you, controlGeneration: observed } };
+    markTabControl(snapshot.roomId);
+    this.update({
+      snapshot,
+      pending: false,
+      hasControl: this.grantedGeneration === snapshot.you.controlGeneration,
+      error: null,
+    });
+    return true;
   }
   // 만료된 세션의 준비 상태를 버려 다음 입장이 새 세션을 열게 한다
   private sessionExpired(): false {
@@ -796,18 +797,18 @@ export class OnlineController {
       this.queuedDraft = null;
       this.update({ hasControl: false });
     }
-    if (
-      ['SEQUENCE_GAP', 'REQUEST_CONFLICT', 'RESULT_EXPIRED'].includes(code ?? '') &&
-      this.view.snapshot
-    ) {
+    if (needsResync(code) && this.view.snapshot) {
       this.grantedGeneration = null;
       this.update({ connection: 'syncing', pending: false, hasControl: false });
       this.socket?.resync();
       await this.takeControl();
     }
-    if (LOST_ROOM_CODES.includes(code ?? '')) this.finish('ROOM_GONE');
+    if (isLostRoom(code)) this.finish('ROOM_GONE');
     if (code === 'PROTOCOL_INCOMPATIBLE') this.finish(code);
   }
+
+  // ─── 신청 결과 조회 ───
+
   // 복구 신청의 결과 조회를 시작한다
   private pollRecovery(id: string): void {
     this.recoveryPoller = new RequestPoller(
@@ -863,12 +864,7 @@ export class OnlineController {
       this.joined(status);
       return;
     }
-    const reasons = {
-      REJECTED: '방장이 바이인 신청을 거절했습니다.',
-      EXPIRED: '바이인 신청이 만료되었습니다.',
-      SUPERSEDED: '이 신청으로는 더 이상 자리에 앉을 수 없습니다.',
-    };
-    this.update({ phase: 'entry', pending: false, error: reasons[status.status] });
+    this.update({ phase: 'entry', pending: false, error: BUY_IN_END_REASONS[status.status] });
   }
   // 조회한 복구 상태에 따라 방에 들어가거나 입장 화면으로 돌아간다
   private recoveryChanged(status: RecoveryStatus): void {
@@ -879,13 +875,11 @@ export class OnlineController {
       this.joined(status);
       return;
     }
-    const reasons = {
-      REJECTED: '방장이 복구 신청을 거절했습니다.',
-      EXPIRED: '복구 신청이 만료되었습니다.',
-      SUPERSEDED: '더 최근에 보낸 복구 신청이 있어 이 신청은 취소되었습니다.',
-    };
-    this.update({ phase: 'entry', pending: false, error: reasons[status.status] });
+    this.update({ phase: 'entry', pending: false, error: RECOVERY_END_REASONS[status.status] });
   }
+
+  // ─── 종료와 수명 ───
+
   // 최종 메시지에 맞는 단계를 보관하고 모든 채널을 종료한다
   private finish(type: FinalMessage): void {
     if (type === 'ACCESS_REVOKED' && this.request?.body.type === 'LEAVE') {
@@ -900,14 +894,13 @@ export class OnlineController {
     this.stop();
     if (type === 'ROOM_GONE') forgetRoom();
     this.update({
-      phase: type === 'ROOM_GONE' ? 'gone' : type === 'ACCESS_REVOKED' ? 'revoked' : 'incompatible',
+      phase: finalPhaseOf(type),
       connection: 'offline',
       hasControl: false,
       pending: false,
     });
   }
-  // 마지막 상태에서 본인이 첫 카드를 기다리는 바이인 플레이어였는지 확인한다
-  /** 첫 카드 전의 바이인 플레이어는 내보내기·기권 대상이 아니므로, 이때의 자격 회수는 방장의 바이인 취소다. */
+  // 마지막 상태에서 본인이 첫 카드를 기다리는 바이인 플레이어였는지 확인한다. 첫 카드 전의 바이인 플레이어는 내보내기·기권 대상이 아니므로, 이때의 자격 회수는 방장의 바이인 취소다
   private waitingBuyIn(): boolean {
     const snapshot = this.view.snapshot;
     const me = snapshot?.participants.find((p) => p.participantId === snapshot.you.participantId);
@@ -939,16 +932,17 @@ export class OnlineController {
     this.socketFailures = 0;
     this.probing = false;
     this.awaitingEvents = null;
-    if (!this.closing) {
-      this.closing = this.opening
-        ? this.opening.catch(() => {}).then(() => this.api.closeStream())
-        : this.api.closeStream();
-      const closing = this.closing;
-      // 삭제가 끝난 스트림만 해제하여 다음 준비 요청과 겹치지 않게 한다
-      void closing.finally(() => {
-        if (this.closing === closing) this.closing = null;
-      });
-    }
+    if (!this.closing) this.closeStream();
+  }
+  // 열고 있던 스트림이 있으면 열기가 끝난 뒤 서버 스트림을 반환한다. 반환이 끝난 스트림만 해제하여 다음 준비 요청과 겹치지 않게 한다
+  private closeStream(): void {
+    this.closing = this.opening
+      ? this.opening.catch(() => {}).then(() => this.api.closeStream())
+      : this.api.closeStream();
+    const closing = this.closing;
+    void closing.finally(() => {
+      if (this.closing === closing) this.closing = null;
+    });
   }
   // 방 화면만 떠나고 다시 찾을 마지막 방 정보는 보관한다
   leaveRoomScreen(): void {
@@ -993,3 +987,26 @@ export class OnlineController {
     this.observed.clear();
   }
 }
+
+// ─── 타입 ───
+
+// 화면이 구독하는 온라인 상태
+export interface OnlineView {
+  phase:
+    'entry' | 'joining' | 'recovering' | 'buying-in' | 'room' | 'gone' | 'revoked' | 'incompatible';
+  snapshot: RoomSnapshot | null;
+  effectsFromVersion?: number | null;
+  connection: 'online' | 'syncing' | 'offline' | 'replaced';
+  hasControl: boolean;
+  pending: boolean;
+  recovery: RecoveryStatus | null;
+  buyIn: BuyInStatus | null;
+  error: string | null;
+  errorField: EntryField | null;
+  // 입장 화면이 거절 종류에 따라 다음 조작을 고를 수 있게 남기는 서버 오류 코드
+  errorCode?: string | null;
+}
+// 컨트롤러가 쓰는 소켓 기능
+type SocketPort = Pick<RoomSocket, 'subscribe' | 'resync' | 'reconnect' | 'close'>;
+// 칩 효과 재생에 필요한 확정 변경
+type Confirmed = { events: SnapshotMessage['events']; previous: RoomSnapshot; next: RoomSnapshot };

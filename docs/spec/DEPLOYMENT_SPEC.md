@@ -4,7 +4,7 @@
 
 ## 1. 기준과 범위
 
-[PLANNING.md](PLANNING.md)의 독립 배포·자동 배포·게임 보호, [TECH_DECISIONS.md](TECH_DECISIONS.md) T21~T26·T48~T54를 구체화한다. 새 수치와 파일·명령 이름은 권장 구현안이며 사용자 확정 정책과 구분한다. OCI 인스턴스 확보·현재 요금·도메인 구매·DNS·인증서 발급은 이번 작업에서 확인하거나 수행하지 않았다.
+[PLANNING.md](../planning/PLANNING.md)의 독립 배포·자동 배포·게임 보호, [TECH_DECISIONS.md](../planning/TECH_DECISIONS.md) T21~T26·T48~T54를 구체화한다. 새 수치와 파일·명령 이름은 권장 구현안이며 사용자 확정 정책과 구분한다. OCI 인스턴스 확보·현재 요금·도메인 구매·DNS·인증서 발급은 이번 작업에서 확인하거나 수행하지 않았다.
 
 실제 환경은 지금 프런트가 실행 중인 AWS EC2다(2026-10-29 결정으로 Oracle A1 계획을 대체, MULTIPLAYER_MODE 17절). `deploy/check-host.sh` 측정값은 x86_64, 메모리 1907MiB, 디스크 여유 23316MiB이고, 스왑이 없어 운영자가 2GiB 스왑과 `vm.swappiness=10`을 더했다(TECH_DECISIONS T79). 인스턴스 유형은 t3.small로 추정할 뿐 확인하지 않았다. 로컬 게임은 배포 서버의 게임 상태에 의존하지 않는다. 멀티플레이 서버 재시작 시 방·세션은 소실된다.
 
@@ -18,7 +18,7 @@
 
 각 앱과 edge 사이의 전용 외부 Docker 네트워크를 별도로 만든다. 다른 React 앱이 포커 백엔드 네트워크에 참여하지 않도록 한다. 서비스 이름·네트워크 alias는 프로젝트별로 구분한다. 호스트 공개 포트는 edge의80/443이며 backend 포트는 외부에 publish하지 않는다. SSH는 운영 관리용 별도 접근이다.
 
-서비스 주소는 pcm.jwlee.xyz다(2026-10-30 갱신). 가비아 구매는 사용자 확인 기준이며 DNS·도메인 HTTPS 서버 적용은 별도 확인한다. 인증서 발급·edge 적용 후 Actions 검사 주소를 전환하는 순서는 [도메인 전환 절차](deploy/edge/DOMAIN_SETUP.md)를 따른다. 기존 IP 접속은 로컬 브라우저 기록 접근을 위해 전환 기간에 유지한다. `/api/`와 `/ws`는 backend, `/local/`·`/online/`·정적 파일은 frontend로 전달한다. API 오류에 SPA HTML fallback을 적용하지 않는다. API·인증 응답은 no-store, 해시 자산은 immutable, HTML·서비스 워커 파일은 재검증하도록 설정한다.
+서비스 주소는 pcm.jwlee.xyz다(2026-10-30 갱신). 가비아 구매는 사용자 확인 기준이며 DNS·도메인 HTTPS 서버 적용은 별도 확인한다. 인증서 발급·edge 적용 후 Actions 검사 주소를 전환하는 순서는 [도메인 전환 절차](../../deploy/edge/DOMAIN_SETUP.md)를 따른다. 기존 IP 접속은 로컬 브라우저 기록 접근을 위해 전환 기간에 유지한다. `/api/`와 `/ws`는 backend, `/local/`·`/online/`·정적 파일은 frontend로 전달한다. API 오류에 SPA HTML fallback을 적용하지 않는다. API·인증 응답은 no-store, 해시 자산은 immutable, HTML·서비스 워커 파일은 재검증하도록 설정한다.
 
 컨테이너 교체 시 IP가 바뀔 수 있으므로 Nginx에서 Docker DNS를 재조회하는 설정을 사용하고 실제 컨테이너 교체 시험을 한다. 고정 IP를 파일에 박아 넣지 않는다. 선택한 Nginx 버전에서 지원하는 resolver 구성을 검증한다. 일반 앱 배포로 edge 컨테이너를 재시작하지 않는다. [Docker Compose 네트워크](https://docs.docker.com/compose/how-tos/networking/)
 
@@ -116,11 +116,11 @@ HELD는 검사 실패와 구분한다. GitHub 저장소 → Actions → 배포 �
 | O11 | VM 꺼짐 중 빌드 게시 성공/배포 실패, 재기동 후 수동 배포 성공 |
 | O12 | 실제 서버(x86_64) 기동·10방 장시간 메모리·로그 회전·디스크 부족 시 배포 차단 |
 
-모두 구현 후 수행할 시험이다. 본 문서 작성만으로 CI·배포·복구·자원 제한이 검증된 것은 아니다. 2026-11-03 현재 O01~O12는 모두 실제 서버에서 수행하지 않았다. 스크립트·워크플로 판정의 모의 시험 범위는 [deploy/README.md](deploy/README.md), 공개 절차에서 관찰할 항목은 [deploy/GO_LIVE.md](deploy/GO_LIVE.md)에 있다.
+모두 구현 후 수행할 시험이다. 본 문서 작성만으로 CI·배포·복구·자원 제한이 검증된 것은 아니다. 2026-11-03 현재 O01~O12는 모두 실제 서버에서 수행하지 않았다. 스크립트·워크플로 판정의 모의 시험 범위는 [deploy/README.md](../../deploy/README.md), 공개 절차에서 관찰할 항목은 [deploy/GO_LIVE.md](../../deploy/GO_LIVE.md)에 있다.
 
 ## 9. 구현과 다른 곳 (2026-11-03, 계획 4)
 
-계획 4의 구현은 `deploy/`의 스크립트와 `.github/workflows/`에 있다. 운영 명령은 [deploy/README.md](deploy/README.md), 처음 공개하는 순서는 [deploy/GO_LIVE.md](deploy/GO_LIVE.md)다. 위 절과 다르게 구현한 곳은 다음과 같다. Ruling 번호는 계획 4 진행 기록의 번호다.
+계획 4의 구현은 `deploy/`의 스크립트와 `.github/workflows/`에 있다. 운영 명령은 [deploy/README.md](../../deploy/README.md), 처음 공개하는 순서는 [deploy/GO_LIVE.md](../../deploy/GO_LIVE.md)다. 위 절과 다르게 구현한 곳은 다음과 같다. Ruling 번호는 계획 4 진행 기록의 번호다.
 
 | 위치 | 구현 | 이유 |
 |---|---|---|

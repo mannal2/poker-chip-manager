@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-26
 - 대상: `refactoring` 브랜치 (최신 커밋 `84a5374 docs: map repository architecture`)
-- 기준 문서: [ARCHITECTURE.md](../../ARCHITECTURE.md), [frontend/src/README.md](../../frontend/src/README.md), [SYSTEM_SPEC.md](../../SYSTEM_SPEC.md), [UX_SPEC.md](../../UX_SPEC.md), [TECH_DECISIONS.md](../../TECH_DECISIONS.md)
+- 기준 문서: [ARCHITECTURE.md](../../ARCHITECTURE.md), [frontend/src/README.md](../../frontend/src/README.md), [SYSTEM_SPEC.md](../spec/SYSTEM_SPEC.md), [UX_SPEC.md](../spec/UX_SPEC.md), [TECH_DECISIONS.md](../planning/TECH_DECISIONS.md)
 - 상태: 검토 결과만 정리했다. 코드는 수정하지 않았다.
 
 ## 요약

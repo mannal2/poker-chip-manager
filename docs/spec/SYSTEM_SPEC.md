@@ -6,7 +6,7 @@
 
 ## 1. 범위와 결정 상태
 
-기준 요구사항은 [PLANNING.md](PLANNING.md), 게임 계산은 [GAME_SPEC.md](GAME_SPEC.md), 채택 기술과 대안의 기록은 [TECH_DECISIONS.md](TECH_DECISIONS.md)다. 이 문서는 전체 검토 S2~S4의 저장·권한·동시 요청·재접속을 주로 구체화한다. S5 배포는 DEPLOYMENT_SPEC.md, S6 자원 제한과 구체 계약은 이 문서14~16절에서 다룬다. 앞 절의 후속 설계 표기는 해당 절의 초안으로 구체화했다.
+기준 요구사항은 [PLANNING.md](../planning/PLANNING.md), 게임 계산은 [GAME_SPEC.md](GAME_SPEC.md), 채택 기술과 대안의 기록은 [TECH_DECISIONS.md](../planning/TECH_DECISIONS.md)다. 이 문서는 전체 검토 S2~S4의 저장·권한·동시 요청·재접속을 주로 구체화한다. S5 배포는 DEPLOYMENT_SPEC.md, S6 자원 제한과 구체 계약은 이 문서14~16절에서 다룬다. 앞 절의 후속 설계 표기는 해당 절의 초안으로 구체화했다.
 
 - **기존 확정:** React/TypeScript, 순수 게임 규칙 함수, useReducer와 필요한 Context, IndexedDB+idb, 로컬 한 화면 조작, Spring Boot 단일 인스턴스·메모리, REST 명령+기본 WebSocket 상태 알림, 방별 잠금, 서버 세션 쿠키, 전체 현재 상태와 버전 전달.
 - **상세화:** 아래 데이터 항목·처리 순서·검증 조건은 위 결정을 구체화한 설계안이다. API 경로와 필드명은 아직 배포된 계약이 아니다.
@@ -154,7 +154,7 @@ HTTP 상태 코드와 구체적인 메시지·순번·저장 계약은 14절을 
 
 ### 2A 구현과 이 절의 차이 (2026-10-31)
 
-실제 요청·응답 예시는 [shared/api-contract/](shared/api-contract/README.md)에 있다. 위 표는 초안이고 현재 서버는 다음과 같다.
+실제 요청·응답 예시는 [shared/api-contract/](../../shared/api-contract/README.md)에 있다. 위 표는 초안이고 현재 서버는 다음과 같다.
 
 - 구현된 경로: 표의 방 생성·코드 참가·현재 상태·명령·요청 결과·기록, 그리고 표에 없는 `GET /api/session`, `POST /api/session/refresh`, `POST /api/session/streams`, `DELETE /api/session/streams/{streamId}`, `GET /api/health`.
 - 화면 인수는 `commands`의 명령이 아니라 별도 경로 `POST /api/rooms/{roomId}/control`이다.
@@ -433,7 +433,7 @@ C1~C3은 승인되어 본문에 반영했다. 위 상세화 항목은 아래 14~
 
 ### 2B 서버 확정 사항 (2026-10-31)
 
-실제 메시지 예시는 [shared/api-contract/](shared/api-contract/README.md)의 `ws-*.json`이다.
+실제 메시지 예시는 [shared/api-contract/](../../shared/api-contract/README.md)의 `ws-*.json`이다.
 
 - SNAPSHOT 형식은 `{type, previousVersion, events, state}`다. `state`는 수신자별 `GET state`와 같다. 방이 바뀌어 보내는 메시지는 `previousVersion`에 지난 전송 시점의 버전을, `events`에 그 뒤의 게임 이벤트를 담는다. 번호 `sequence`는 기록 조회와 같다. 구독·RESYNC·조작 인수의 응답은 `previousVersion: null`, `events: []`다. 이 메시지를 받은 화면은 효과를 재생하지 않고 상태만 맞춘다.
 - 스냅샷에 `draftVersion`, `hostTakeoverOpen`, 참가자별 `connected`, `you.canTakeHost`, `recoveryRequests`가 있다. `recoveryRequests`는 방장에게만 채워지고 세션·자격 값은 넣지 않는다.

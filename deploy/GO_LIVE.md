@@ -1,6 +1,6 @@
 # 멀티플레이 공개 절차
 
-멀티플레이 백엔드를 처음 공개할 때 한 번 따르는 순서다. 모든 단계는 사용자가 직접 한다. 서버 접속, GitHub 설정, 병합, 실기기 확인은 자동화하지 않는다. 각 단계는 **할 일 → 확인 → 되돌리기** 순서로 적었다. 확인이 기대와 다르면 다음 단계로 넘어가지 않는다. 스크립트 자체의 설명은 [README.md](README.md), 요구사항은 [DEPLOYMENT_SPEC.md](../DEPLOYMENT_SPEC.md)에 있다.
+멀티플레이 백엔드를 처음 공개할 때 한 번 따르는 순서다. 모든 단계는 사용자가 직접 한다. 서버 접속, GitHub 설정, 병합, 실기기 확인은 자동화하지 않는다. 각 단계는 **할 일 → 확인 → 되돌리기** 순서로 적었다. 확인이 기대와 다르면 다음 단계로 넘어가지 않는다. 스크립트 자체의 설명은 [README.md](README.md), 요구사항은 [DEPLOYMENT_SPEC.md](../docs/spec/DEPLOYMENT_SPEC.md)에 있다.
 
 이 문서의 명령은 아직 실제 서버에서 실행하지 않았다. 토큰·쿠키·키는 저장소·명령줄 인자·로그·이 문서의 기록란 어디에도 붙여 넣지 않는다.
 
@@ -397,7 +397,7 @@ sudo docker inspect --format 'restarts={{.RestartCount}} oom={{.State.OOMKilled}
 sudo docker compose exec -T backend curl -fsS http://127.0.0.1:8080/internal/deploy/status   # "rooms":0
 ```
 
-**확인:** `load-result.json`의 `errorCount`가 0이다. 메모리 기록의 최댓값, `restarts`·`oom`, 스왑 사용량을 [TECH_DECISIONS.md](../TECH_DECISIONS.md) T79와 [IMPLEMENTATION_PROGRESS.md](../IMPLEMENTATION_PROGRESS.md)에 적고 한도 유지 여부를 정한다. 판단 예시: 재시작·OOM이 없고 최댓값이 한도의 80% 아래면 유지, 넘으면 T79대로 인스턴스를 키우고 한도를 다시 정한다. 이 기준은 측정 전 제안이며 사용자가 정한다.
+**확인:** `load-result.json`의 `errorCount`가 0이다. 메모리 기록의 최댓값, `restarts`·`oom`, 스왑 사용량을 [TECH_DECISIONS.md](../docs/planning/TECH_DECISIONS.md) T79와 [IMPLEMENTATION_PROGRESS.md](../docs/history/IMPLEMENTATION_PROGRESS.md)에 적고 한도 유지 여부를 정한다. 판단 예시: 재시작·OOM이 없고 최댓값이 한도의 80% 아래면 유지, 넘으면 T79대로 인스턴스를 키우고 한도를 다시 정한다. 이 기준은 측정 전 제안이며 사용자가 정한다.
 
 **되돌리기:** 측정 중 Ctrl+C를 한 번 누르면 도구가 방을 정리하고 그때까지의 결과를 출력한다. 한 번 더 눌러 정리 없이 끝냈다면 남은 방은 모든 참가자의 연결이 끊긴 채 30분이 지나면 지워진다. backend가 재시작됐다면 방은 이미 사라졌다.
 

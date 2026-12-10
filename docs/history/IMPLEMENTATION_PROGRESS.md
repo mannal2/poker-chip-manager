@@ -563,7 +563,7 @@ A00~A11 단일 기기 구현과 자동 검증을 마쳤다. 멀티플레이·실
 - 최신 production preview http://127.0.0.1:4173/local/ HTTP200(main-DPVJqOk8.js), production e2e 산출물 없음. 실기기 검증 미수행, push/PR/merge/배포 없음.
 
 ## 2026-10-30 — 계획 1: 서버 게임 규칙 (C01)
-- 계획: [2026-10-29-multiplayer-1-server-game-rules.md](docs/superpowers/plans/2026-10-29-multiplayer-1-server-game-rules.md). `multiplayer` 브랜치, 기준 205643c. 작업 1~10 완료, 로컬 커밋만(push/PR/merge/배포 없음).
+- 계획: 2026-10-29-multiplayer-1-server-game-rules.md. `multiplayer` 브랜치, 기준 205643c. 작업 1~10 완료, 로컬 커밋만(push/PR/merge/배포 없음).
 - 작업 1(공통 사례 정리, TS): 64192cc 예전 카드 공개 명령·단계 제거, a6bad8c 사례에 완전한 GameState JSON 저장, 4996900 스키마 강화·베팅 거절 처리 통일, e980238 TS 전용 규칙 사례를 공통 사례로 이동, a385a26 무르기 전체 상태 복원 검사·실행기 의미 문서화.
 - 작업 2~(Java 규칙, `backend/game`): d0bf0d9 Gradle 백엔드와 공통 사례 로더, 2e220d0 사례를 `:game:test` 입력으로 추적, 3d91a36 상태 모델·설정·좌석 위치, f117c12 합법 행동·베팅·라운드 진행, ab19276 팟·정산·다음 핸드, 16f8fc4 무르기·블라인드 예약·중단, 3262b76 서버 전용 기권 규칙(`forfeit.json`은 Java 전용).
 - 작업 10: `RandomTournamentTest` 추가와 ARCHITECTURE·TECH_DECISIONS(T60 버전)·MULTIPLAYER_MODE(C01) 문서 갱신. 고정 시드 20261029로 2~10인 각 8판(72판), 총 967단계, 기권 20회. 모든 성공 전환의 불변식·입력 불변을 통과하고 2,000단계 안에 종료했다.
@@ -577,7 +577,7 @@ A00~A11 단일 기기 구현과 자동 검증을 마쳤다. 멀티플레이·실
 - 검증: 단위 207 PASS, typecheck/lint PASS, 관련 E2E(tablet-recovery·stalled-save·storage·app-flow) Chromium/WebKit 46 PASS. 실기기 미검증.
 
 ## 2026-10-31 — 계획 2A: 방·인증·REST 명령 서버 (C02·C03의 서버 REST 범위)
-- 계획: [2026-10-30-multiplayer-2a-rooms-and-api.md](docs/superpowers/plans/2026-10-30-multiplayer-2a-rooms-and-api.md). `multiplayer-server` 브랜치, 작업 1~10, 로컬 커밋만(push/PR/merge/배포 없음).
+- 계획: 2026-10-30-multiplayer-2a-rooms-and-api.md. `multiplayer-server` 브랜치, 작업 1~10, 로컬 커밋만(push/PR/merge/배포 없음).
 - 구현: `backend/game-json`, `backend/server`(세션·CSRF·Origin·화면 스트림, 요청 장부, 방 레지스트리, 명령 파이프라인, 대기방·게임·결과 명령, 기록 조회, 조작 화면 인수). 방은 서버 메모리에만 있다.
 - 작업 10: `shared/api-contract/` 예시(실제 응답에서 생성)와 `ApiContractTest`, `FullTournamentHttpTest`(실제 HTTP, 세션 3개), `RoomConcurrencyTest`(스레드 20개), ARCHITECTURE·SYSTEM_SPEC·MULTIPLAYER_MODE 갱신.
 - 검증(2026-10-31): `backend/gradlew -p backend test --rerun-tasks` 416개 PASS(실패·건너뜀 0), `npm --prefix frontend test -- --run` PASS, `:server:bootRun` 후 `/api/health` UP 확인.
@@ -585,7 +585,7 @@ A00~A11 단일 기기 구현과 자동 검증을 마쳤다. 멀티플레이·실
 - 한계: `backend-ci.yml`은 GitHub에서 실행해 본 적이 없다. 프런트 E2E·브라우저·실기기 검증은 하지 않았고 TS 쪽 계약 검사는 없다(계획 3).
 
 ## 2026-10-31: 계획 2B: 실시간 전달과 방 수명 (C04·C05의 서버 범위)
-- 계획: [2026-10-31-multiplayer-2b-realtime-and-lifecycle.md](docs/superpowers/plans/2026-10-31-multiplayer-2b-realtime-and-lifecycle.md). `multiplayer-server` 브랜치, 작업 1~8, 로컬 커밋만(push/PR/merge/배포 없음).
+- 계획: 2026-10-31-multiplayer-2b-realtime-and-lifecycle.md. `multiplayer-server` 브랜치, 작업 1~8, 로컬 커밋만(push/PR/merge/배포 없음).
 - 구현: 엔진의 자동 체크·폴드와 방장 기권 표시, `Presence`(참가자별 구독 연결), `AutoPlay`, `RoomLifecycle`의 유예 5초·첫 연결 30초·방장 인수 60초·전원 미접속 30분·복구 신청 5분, `RoomPublisher`로 잠금 밖 발행, `realtime` 패키지(`/ws` 구독·SNAPSHOT·PING/PONG·RESYNC, 연결당 대기열, 생존 확인 15/45초, 전송 정체 10초, 일괄 점검 1초), 세션 만료 시 연결 회수, 방장 승인 기기 복구(`SeatBinding` 자격 교체).
 - 작업 8: `shared/api-contract/`의 소켓·복구 예시 7개, `FullTournamentHttpTest`를 실제 WebSocket으로 교체, `DisconnectedTournamentHttpTest` 추가, ARCHITECTURE·SYSTEM_SPEC·MULTIPLAYER_MODE·TECH_DECISIONS(T71~T75) 갱신.
 - 검증(2026-10-31): `backend/gradlew -p backend test --rerun-tasks` 627개 PASS(실패·건너뜀 0), 컴파일 경고 없음(-Werror). `DisconnectedTournamentHttpTest`는 `poker.sweep.enabled=true`로 시계만 진행시켜 실제 `SweepTask`·`HeartbeatTask`가 도는 것을 확인했다(PING 수신과 응답, 무응답 소켓 닫힘, 방장 인수 요청 열림). 관련 소켓 테스트는 고정 대기 없이 제한 시간 있는 메시지 대기만 쓴다. 프런트 코드를 바꾸지 않아 프런트 검증은 생략했다.
@@ -639,19 +639,19 @@ A00~A11 단일 기기 구현과 자동 검증을 마쳤다. 멀티플레이·실
 
 ## 2026-11-03: 계획 4: 백엔드 배포·운영 (C08)
 
-- 계획: [2026-11-01-multiplayer-4-backend-deploy.md](docs/superpowers/plans/2026-11-01-multiplayer-4-backend-deploy.md). `multiplayer-server` 브랜치, 작업 1~9, 커밋 34f48eb~(이번 문서 커밋). push는 Task 7의 사용자 단계에서 PR #16 검사를 위해 142ee2a까지 한 번 했고(PR 검사·브랜치 수동 실행 통과), 병합·서버 배포는 하지 않았다.
-- 구현: 서버 사양 확인(`deploy/check-host.sh`, x86_64·1907MiB, 스왑 2GiB는 사용자가 적용), 요청 빈도 제한과 서버 전체 세션 한도, 배포 시작 게이트(내부 `/internal/deploy/*`, 차단 파일, 종료 취소 거절)와 화면 안내, 백엔드 이미지·Compose 서비스·edge 라우팅, 백엔드 배포·복구·이미지 정리 스크립트, CI의 backend 검사·온라인 E2E·발행·배포(`BACKEND_DEPLOY_ENABLED`로 켬)와 수동 Deploy 워크플로, 서버 재시작 E2E와 부하 도구, 공개 절차 [deploy/GO_LIVE.md](deploy/GO_LIVE.md). 결정은 TECH_DECISIONS T79~T83, 명세와 다른 곳은 DEPLOYMENT_SPEC 9절이다.
+- 계획: 2026-11-01-multiplayer-4-backend-deploy.md. `multiplayer-server` 브랜치, 작업 1~9, 커밋 34f48eb~(이번 문서 커밋). push는 Task 7의 사용자 단계에서 PR #16 검사를 위해 142ee2a까지 한 번 했고(PR 검사·브랜치 수동 실행 통과), 병합·서버 배포는 하지 않았다.
+- 구현: 서버 사양 확인(`deploy/check-host.sh`, x86_64·1907MiB, 스왑 2GiB는 사용자가 적용), 요청 빈도 제한과 서버 전체 세션 한도, 배포 시작 게이트(내부 `/internal/deploy/*`, 차단 파일, 종료 취소 거절)와 화면 안내, 백엔드 이미지·Compose 서비스·edge 라우팅, 백엔드 배포·복구·이미지 정리 스크립트, CI의 backend 검사·온라인 E2E·발행·배포(`BACKEND_DEPLOY_ENABLED`로 켬)와 수동 Deploy 워크플로, 서버 재시작 E2E와 부하 도구, 공개 절차 [deploy/GO_LIVE.md](../../deploy/GO_LIVE.md). 결정은 TECH_DECISIONS T79~T83, 명세와 다른 곳은 DEPLOYMENT_SPEC 9절이다.
 - 최종 검증(2026-11-03, Windows): `backend/gradlew -p backend test` PASS(706개, 실패 0, 건너뜀 1: Windows에서 읽기 권한을 뺄 수 없어 가정으로 건너뛰는 `GateFileTest.aFileWithoutReadPermissionIsClosed`). 프런트 lint·typecheck PASS, 단위 40파일 416개 PASS, 제품 build PASS, `test:e2e` 447개 PASS·조건부 제외 3개(5.9분), `test:e2e:online` 57개 PASS(2.7분, `deploy-gate` 포함), `test:e2e:restart` 1개 PASS(1.0분). `test-deploy-frontend.sh`·`test-plan-release.sh` PASS. `test-deploy-backend.sh`는 Git Bash에서 65개 PASS·1개 SKIP(flock이 없어 실제 잠금 경합 생략). Docker가 꺼져 있어 이번에는 Linux에서 다시 실행하지 않았다.
 - 한계: 실제 서버에서는 아무것도 실행하지 않았다. DEPLOYMENT_SPEC 8절 O01~O12는 모두 **대기**이며 사용자의 공개 절차(GO_LIVE) 실행 뒤에 기록한다. main의 `restart-e2e`·`plan`·`publish-backend`·`deploy`와 호출된 워크플로의 Tailscale OIDC는 GitHub에서 실행된 적이 없다. 10방 부하 메모리, 실기기 다중 접속(DEVICE_CHECKS "운영 서버 공개 확인")은 미검증이다.
 
 ## 2026-11-20: 핸드 전환 표시
 
-- 계획: [2026-11-20-hand-transition.md](docs/superpowers/plans/2026-11-20-hand-transition.md). `hand-transition` 브랜치.
+- 계획: 2026-11-20-hand-transition.md. `hand-transition` 브랜치.
 - 구현: 지급 칩 도착 시 수령자 카드 위 `+금액` 글자(`payoutGains`, `useChipMotion`), 새 핸드 시작 시 펠트 테두리 금빛과 HAND 숫자 강조(`useHandStartCue`, `Table`, `GameHeader`). 로컬·온라인 공통 화면에 적용했다. 규칙은 UX_SPEC 2026-11-20 절이다.
 
 ## 2026-11-21: 바이인 2단계(멀티플레이)
 
-- 계획: [2026-11-20-buy-in-multiplayer.md](docs/superpowers/plans/2026-11-20-buy-in-multiplayer.md), 설계 [2026-11-19-buy-in-design.md](docs/superpowers/specs/2026-11-19-buy-in-design.md). `buy-in` 브랜치, 작업 1~7, 로컬 커밋만(push/PR/merge/배포 없음).
+- 계획: 2026-11-20-buy-in-multiplayer.md, 설계 2026-11-19-buy-in-design.md. `buy-in` 브랜치, 작업 1~7, 로컬 커밋만(push/PR/merge/배포 없음).
 - 구현: Java 엔진의 `BUY_IN`·`CANCEL_BUY_IN`과 다음 핸드 참여 규칙(공용 픽스처 `buyin` 통과), 서버 `BuyInRequests`·`BuyInCommands`·`BuyInController`(`/api/buy-in-requests`, 방 명령 `REQUEST_BUY_IN`·`BUY_IN_APPROVE`·`BUY_IN_REJECT`·`CANCEL_BUY_IN`, 대기방 10명·진행 중 15명), 온라인 신청 화면(입장 탭의 바이인 확인과 대기 화면, 탈락자의 ☰ `바이인`), 방장 알림 줄의 바이인 신청과 승인 화면(`BuyInApproval`), 방장 메뉴의 대기 바이인 취소·탈락한 방장의 재입장 신청(`HostBuyIns`), 단일 기기와 함께 쓰는 `SeatField`·`BuyInParts`·`model/buyIn.ts`. 확정 결정은 MULTIPLAYER_MODE.md 5절 "바이인".
 - 작업 7: 실제 서버 E2E `frontend/e2e/online/buy-in.spec.ts`(새 사람 신청 → 방장이 자리 골라 승인 → 다음 핸드에 그 자리에서 버튼·카드, 탈락자 재입장 → 원래 자리 `×2`, 탈락한 방장의 재입장 신청과 자기 승인, 방장 거절, 첫 카드 전 바이인 취소). 탈락한 방장의 자기 승인 경로도 실제 서버에서 통과했다.
 - 검증(2026-11-21, Windows): `backend/gradlew test` PASS(XML 합계 805개, 실패 0, 건너뜀 1은 기존 `GateFileTest` 가정). 프런트 typecheck·`eslint .` PASS, Vitest 594개 PASS. `test:e2e:online` 85개 PASS(2.5분), `test:e2e:restart` 1개 PASS. 로컬 `npx playwright test` 첫 실행은 511 PASS·3 skip·WebKit 4 FAIL(app-flow 조작권 이어하기, local-navigation 2개, name-scope)이었고, 네 개만 다시 돌리면 3개 PASS·1개(local-navigation 22행) FAIL, 그 하나를 `--repeat-each=3`으로 돌리면 3번 모두 PASS였다. 바이인과 무관한 WebKit 탐색·조작권 경합으로 보이며 원인은 확인하지 않았다. 두 번째 전체 실행은 514 PASS·3 skip·WebKit 1 FAIL(`entry-routes.spec.ts:54`, 온라인 청크 검사는 통과하고 마지막 페이지 오류 목록에 WebKit의 "Context is stopped"가 잡힘)이었고, 그 파일을 WebKit에서 `--repeat-each=3`으로 돌리면 6개 모두 PASS였다. 두 실행에서 같은 검사가 두 번 실패한 적은 없다.

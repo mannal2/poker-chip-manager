@@ -2,7 +2,7 @@
 
 갱신일: 2026-10-29 · 단일 기기 구현 완료 · 멀티플레이 구현 전
 
-새 대화 진입점: [START_HERE.md](START_HERE.md). 실행 계획은 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md), 최종 디자인은 [DESIGN_BASELINE.md](DESIGN_BASELINE.md), 실제 진척은 [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md)를 따른다.
+실행 계획은 [IMPLEMENTATION_PLAN.md](../history/IMPLEMENTATION_PLAN.md), 최종 디자인은 [DESIGN_BASELINE.md](DESIGN_BASELINE.md), 실제 진척은 [IMPLEMENTATION_PROGRESS.md](../history/IMPLEMENTATION_PROGRESS.md)를 따른다.
 
 ## 문서별 기준
 
@@ -12,19 +12,19 @@
 |---|---|
 | [SINGLE_DEVICE_MODE.md](SINGLE_DEVICE_MODE.md) | 구현 완료된 단일 기기 모드의 최종 동작과 기획 대비 변경 사항 |
 | [MULTIPLAYER_MODE.md](MULTIPLAYER_MODE.md) | 멀티플레이 모드 기획(단일 기기 최종 동작 반영), 미결 항목, 구현 순서 |
-| [PLANNING.md](PLANNING.md) | 사용자가 확정한 제품 요구·정책 (2026-10-17 기획 이력) |
+| [PLANNING.md](../planning/PLANNING.md) | 사용자가 확정한 제품 요구·정책 (2026-10-17 기획 이력) |
 | [GAME_SPEC.md](GAME_SPEC.md) | 게임 상태·턴·베팅·버튼·팟·정산·취소와 기대값 |
 | [SYSTEM_SPEC.md](SYSTEM_SPEC.md) | 저장·API·인증·요청 순번·WS·재접속·경합·초기 제한 |
 | [DEPLOYMENT_SPEC.md](DEPLOYMENT_SPEC.md) | 독립 CI/CD·게임 보호·호환성·복구·인증서·운영 |
 | [UX_SPEC.md](UX_SPEC.md) | 화면 흐름·입력·실패 처리·프로토타입 검토 기준 |
-| [TECH_DECISIONS.md](TECH_DECISIONS.md) | 선택한 기술·코드 구조의 대안, 장단점, 선택 이유 |
-| [PLANNING_REVIEW.md](PLANNING_REVIEW.md) | 기존 검토 발견 사항과 후속 반영 상태 |
+| [TECH_DECISIONS.md](../planning/TECH_DECISIONS.md) | 선택한 기술·코드 구조의 대안, 장단점, 선택 이유 |
+| [PLANNING_REVIEW.md](../planning/PLANNING_REVIEW.md) | 기존 검토 발견 사항과 후속 반영 상태 |
 
 사용자 확정 요구가 상세 초안보다 우선한다. 상세 명세에서 모순이 발견되면 구현으로 임의 해결하지 않는다. 날짜별 변경 기록은 이력이며 현재 본문과 후속 승인 내용을 우선한다. 기술 문서에는 제품의 버튼 문구·인원 정책 등을 새로운 기술 결정으로 추가하지 않는다.
 
 ## 이번 정리 결과
 
-화면 검토 자료: [최종 고정 시안](prototype/approved-2026-10-18/index.html) · [디자인 기준](DESIGN_BASELINE.md). 사용자는 최종 정산 표시 조정으로 프로토타입 수정을 마무리했다. 제품 앱 구현은 시작하지 않았다.
+화면 검토 자료: [최종 고정 시안](../../prototype/approved-2026-10-18/index.html) · [디자인 기준](DESIGN_BASELINE.md). 사용자는 최종 정산 표시 조정으로 프로토타입 수정을 마무리했다. 제품 앱 구현은 시작하지 않았다.
 
 게임·시스템·배포·화면 흐름의 문서 초안을 작성했다. 새 API 필드명과 자원 수치·배포 메타데이터 구조는 기존 요구를 구체화하는 권장안이며 별도 승인받은 사실로 기록하지 않는다. 기존 사례를 코드로 옮긴 실행 테스트, 실기기 UI 검증, 실제 배포는 아직 수행하지 않았다.
 

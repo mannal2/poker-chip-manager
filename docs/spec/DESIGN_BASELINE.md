@@ -8,10 +8,10 @@
 
 ## 1. 원본과 비교 자료
 
-- **변경하지 않을 기준 HTML:** [고정본](prototype/approved-2026-10-18/index.html)
-- 작업 시안: [prototype/index.html](prototype/index.html)
+- **변경하지 않을 기준 HTML:** [고정본](../../prototype/approved-2026-10-18/index.html)
+- 작업 시안: [prototype/index.html](../../prototype/index.html)
 - 고정본 SHA256: `DCB12611FAFAC9DF7E5AE8FD4D8AC78117C2DB94FCC1E86F5504070A2ABC5A92`
-- 이미지: [2인](prototype/approved-2026-10-18/game-2-390.png), [6인](prototype/approved-2026-10-18/game-6-390.png), [9인](prototype/approved-2026-10-18/game-9-390.png), [준비](prototype/approved-2026-10-18/setup-9-390.png), [공개](prototype/approved-2026-10-18/reveal-9-390.png), [정산](prototype/approved-2026-10-18/settle-9-390.png), [승자 선택](prototype/approved-2026-10-18/settle-selected-9-390.png), [메뉴](prototype/approved-2026-10-18/menu-390.png), [320px 9인](prototype/approved-2026-10-18/game-9-320.png).
+- 이미지: [2인](../../prototype/approved-2026-10-18/game-2-390.png), [6인](../../prototype/approved-2026-10-18/game-6-390.png), [9인](../../prototype/approved-2026-10-18/game-9-390.png), [준비](../../prototype/approved-2026-10-18/setup-9-390.png), [공개](../../prototype/approved-2026-10-18/reveal-9-390.png), [정산](../../prototype/approved-2026-10-18/settle-9-390.png), [승자 선택](../../prototype/approved-2026-10-18/settle-selected-9-390.png), [메뉴](../../prototype/approved-2026-10-18/menu-390.png), [320px 9인](../../prototype/approved-2026-10-18/game-9-320.png).
 
 기본 캡처는 Chromium, viewport390×844, 초기 칩1000·SB5/BB10, 긴 이름 모드 끔이다. 화면 상단 ‘시안 설정’은 비교 도구이며 제품에 포함하지 않는다. 제품과 비교할 때 `.phone` 영역을 기준으로 맞춘다. 사진의 각 참가자 납부액은 시안용 상황이며 실제 첫 핸드 시작 장부의 정답이 아니다.
 

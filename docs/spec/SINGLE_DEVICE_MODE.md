@@ -5,7 +5,7 @@
 이 문서는 **실제로 구현된 단일 기기 모드**의 동작을 한곳에 정리한 기준 문서다. 기획 문서(PLANNING·UX_SPEC·GAME_SPEC·SYSTEM_SPEC)는 날짜별 승인 절이 덧붙어 있어 최신 동작을 읽기 어렵고, 구현 과정에서 기획과 달라진 부분이 많다. 단일 기기 동작에 대해서는 이 문서가 그 문서들보다 우선한다. 기획과 달라진 항목은 [10절](#10-기획-대비-변경-사항)에 모았다.
 
 - 칩 계산·턴·사이드 팟·버튼 이동의 숫자 사례는 [GAME_SPEC.md](GAME_SPEC.md) 4~8절이 여전히 기준이다. 이 문서는 그 규칙이 화면에서 어떻게 쓰이는지를 설명한다.
-- 코드 위치는 [ARCHITECTURE.md](ARCHITECTURE.md), 검증 이력은 [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md), 실기기 확인 현황은 [frontend/DEVICE_CHECKS.md](frontend/DEVICE_CHECKS.md)를 본다.
+- 코드 위치는 [ARCHITECTURE.md](../../ARCHITECTURE.md), 검증 이력은 [IMPLEMENTATION_PROGRESS.md](../history/IMPLEMENTATION_PROGRESS.md), 실기기 확인 현황은 [frontend/DEVICE_CHECKS.md](../../frontend/DEVICE_CHECKS.md)를 본다.
 - 멀티플레이 계획은 [MULTIPLAYER_MODE.md](MULTIPLAYER_MODE.md)에 있다.
 
 ## 1. 개요
@@ -183,7 +183,7 @@
 - 저장 데이터는 schemaVersion 1. 읽을 때 형식과 규칙 의미를 검증하고, 손상·미지원 데이터는 원본을 보존한 채 쓰기를 막는다. 앱이 게임을 자동 삭제하지 않는다. 예전 공개 단계 저장은 지원하지 않는 형식으로 취급한다(원본 보존, 새 토너먼트 선택).
 - 복원이 8초 안에 끝나지 않으면 **다시 시도 / 새 토너먼트 시작**을 보여준다. 새 토너먼트는 확인 후 기본 P1/P2·1,000/5/10으로 원자 교체하며, 실패하면 기존 데이터를 그대로 둔다.
 - 앱으로 돌아올 때(visible/pageshow/resume) 연결·저장 상태·조작권을 다시 확인한다. 진행 중이던 저장을 자동 재실행하지 않는다.
-- 저장된 게임은 읽기 전용으로 불러온다. 쓰기가 막힌 기기에서도 화면에 띄울 수 있다. 저장소 작업이 실패하면 단계·오류 종류·시각을 기기에 최근 10건 기록하고, 복구 화면과 저장 오류 안내의 "오류 정보"에서 보고 복사할 수 있다([조사 기록](docs/investigations/2026-10-30-storage-errors.md)).
+- 저장된 게임은 읽기 전용으로 불러온다. 쓰기가 막힌 기기에서도 화면에 띄울 수 있다. 저장소 작업이 실패하면 단계·오류 종류·시각을 기기에 최근 10건 기록하고, 복구 화면과 저장 오류 안내의 "오류 정보"에서 보고 복사할 수 있다([조사 기록](../investigations/2026-10-30-storage-errors.md)).
 - 데이터는 이 브라우저 저장소에만 있다. 브라우저 데이터 삭제·시크릿 종료·기기 변경 시 사라지며 백업·내보내기는 없다.
 
 ### 여러 창
@@ -244,6 +244,6 @@ PLANNING.md(2026-10-17) 기준 기획과 최종 구현이 다른 항목이다. �
 
 ## 11. 남은 확인
 
-- iPhone Safari·Android Chrome 실기기 검증(설치·오프라인·키보드·터치·저장소 공유)은 아직 하지 않았다. 목록은 [frontend/DEVICE_CHECKS.md](frontend/DEVICE_CHECKS.md).
+- iPhone Safari·Android Chrome 실기기 검증(설치·오프라인·키보드·터치·저장소 공유)은 아직 하지 않았다. 목록은 [frontend/DEVICE_CHECKS.md](../../frontend/DEVICE_CHECKS.md).
 - 저장 스키마를 올릴 때 변환·blocked 처리·실기기 회귀를 다시 검사해야 한다.
-- 실제 S23에서 본 저장 무응답의 OS 원인은 확인하지 못했다(앱 쪽 복구는 수정 완료). [조사 기록](docs/investigations/2026-10-20-storage-stall.md).
+- 실제 S23에서 본 저장 무응답의 OS 원인은 확인하지 못했다(앱 쪽 복구는 수정 완료). [조사 기록](../investigations/2026-10-20-storage-stall.md).

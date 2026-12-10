@@ -75,3 +75,6 @@ venv/
 # Superseded prototype captures only.
 # Keep prototype/approved-2026-10-18/ and its approved screenshots.
 /prototype/*.png
+
+# AI workflow plans and specs kept locally only
+/docs/superpowers/
